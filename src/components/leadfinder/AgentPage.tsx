@@ -208,6 +208,16 @@ export function AgentPage({
     setRun(toAgentRun(res.data));
   };
 
+  const launchBulkDirect = async (list: string, subject: string, message: string) => {
+    setStarting(true);
+    const recs = parseRecipients(list);
+    const body = { mode: "bulk", recipients: recs, subject, message };
+    const res = await call<Record<string, unknown>>("/agent/runs", send("POST", body));
+    setStarting(false);
+    if (res.error || !res.data) return notify(res.error ?? "The agent couldn't start.", true);
+    setRun(toAgentRun(res.data));
+  };
+
   const checkDirectory = async () => {
     const url = form.directory_url.trim();
     if (!url) return notify("Paste the directory's link first.", true);
@@ -600,9 +610,9 @@ export function AgentPage({
               )}
               {form.mode === "fast" && form.source === "directory" ? (
                 <DirectoryExtractor onSendEmails={(list, count) => {
-                  setForm((f) => ({ ...f, mode: "bulk", list }));
-                  setTimeout(() => setStep(3), 0);
-                  notify(`${count} contact${count === 1 ? "" : "s"} ready — write your message.`);
+                  if (!bulkDefaults.subject || !bulkDefaults.message) return notify("Settings mein pehle apna message save karo.", true);
+                  notify(`${count} contact${count === 1 ? "" : "s"} found — launching agent…`);
+                  launchBulkDirect(list, bulkDefaults.subject, bulkDefaults.message);
                 }} />
               ) : (
                 <div className="ag-fields">

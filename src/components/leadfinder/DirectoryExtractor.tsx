@@ -5,6 +5,8 @@ import { Layers, Square, Terminal, Zap } from "lucide-react";
 
 const EXTRACTOR_URL = process.env.NEXT_PUBLIC_EXTRACTOR_URL ?? "http://127.0.0.1:8002";
 
+const xf = (path: string, init?: RequestInit) => fetch(`${EXTRACTOR_URL}${path}`, init);
+
 const PAGE_OPTS: { label: string; value: number | null }[] = [
   { label: "All", value: null },
   { label: "5", value: 5 },
@@ -36,8 +38,8 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
   const poll = useCallback(async () => {
     try {
       const [sRes, lRes] = await Promise.all([
-        fetch(`${EXTRACTOR_URL}/api/status`),
-        fetch(`${EXTRACTOR_URL}/api/logs?after=${logOff.current}`),
+        xf("/api/status"),
+        xf(`/api/logs?after=${logOff.current}`),
       ]);
       const s = await sRes.json();
       const l = await lRes.json();
@@ -55,7 +57,7 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
     if (!done || !stats.with_email || !onSendEmails) return;
     (async () => {
       try {
-        const r = await fetch(`${EXTRACTOR_URL}/api/results`);
+        const r = await xf("/api/results");
         const d = await r.json();
         const lines: string[] = (d.results ?? []).flatMap((rec: Record<string, unknown>) => {
           const emails = (rec.emails as string[] | undefined) ?? (rec.email ? [rec.email as string] : []);
@@ -71,7 +73,7 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
     if (!url.trim()) return;
     setLogs([]); logOff.current = 0; setProgress(0); setStats(EMPTY); setRunning(true); setDone(false);
     try {
-      await fetch(`${EXTRACTOR_URL}/api/extract`, {
+      await xf("/api/extract", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url: url.trim(), fast, max_pages: maxPages }),
@@ -80,7 +82,7 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
     } catch { setRunning(false); }
   };
 
-  const stop = async () => { try { await fetch(`${EXTRACTOR_URL}/api/stop`, { method: "POST" }); } catch {} };
+  const stop = async () => { try { await xf("/api/stop", { method: "POST" }); } catch {} };
 
   return (
     <div className="dx">
