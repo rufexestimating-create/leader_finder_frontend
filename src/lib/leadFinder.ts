@@ -42,6 +42,8 @@ export interface Contact {
   emailSource: string;
   linkedin: string | null;
   personalLine: string;
+  /** With enrichment: the subject the AI wrote for this company; "" = the template's subject */
+  aiSubject?: string;
   selected: boolean;
   /** When the email went out from the user's mailbox; null = not sent */
   sentAt: string | null;
@@ -61,6 +63,14 @@ export interface SourceLink {
 
 export type CompanyTypeId =
   | "gc"
+  | "commercial_contractor"
+  | "residential_contractor"
+  | "adu_builder"
+  | "pool_contractor"
+  | "landscape_contractor"
+  | "outdoor_contractor"
+  | "architectural_firm"
+  | "structural_engineering"
   | "sub"
   | "design_build"
   | "cm"
@@ -85,6 +95,12 @@ export interface CompanyType {
 
 export const COMPANY_TYPES: CompanyType[] = [
   { id: "gc", label: "General contractor", hint: "Runs the whole job and hires the trades", naics: ["236"], roles: ["Owner", "President", "Estimator", "Preconstruction Manager", "Project Manager"] },
+  { id: "commercial_contractor", label: "Commercial contractor", hint: "Offices, retail, tenant build-outs", naics: ["236220"], roles: ["Owner", "President", "Estimator", "Preconstruction Manager"] },
+  { id: "residential_contractor", label: "Residential contractor", hint: "Houses, renovations, additions", naics: ["236118"], roles: ["Owner", "President", "Project Manager"] },
+  { id: "adu_builder", label: "ADU builder", hint: "Backyard units, garage conversions", naics: ["236118"], roles: ["Owner", "Founder", "Project Manager"] },
+  { id: "pool_contractor", label: "Pool contractor", hint: "Builds pools and spas", naics: ["238990"], roles: ["Owner", "President", "Sales Manager"] },
+  { id: "landscape_contractor", label: "Landscape contractor", hint: "Landscaping and hardscape", naics: ["561730"], roles: ["Owner", "President", "Design Manager"] },
+  { id: "outdoor_contractor", label: "Outdoor contractor", hint: "Patios, decks, pergolas", naics: ["238990"], roles: ["Owner", "President", "Sales Manager"] },
   { id: "sub", label: "Subcontractor", hint: "Does one trade, like electrical or roofing", naics: ["238"], roles: ["Owner", "Estimator", "Operations Manager"] },
   { id: "design_build", label: "Design-build firm", hint: "Designs and builds under one contract", naics: ["236"], roles: ["Owner", "President", "Preconstruction Manager", "Design Director"] },
   { id: "cm", label: "Construction manager", hint: "Manages projects for the owner", naics: ["236"], roles: ["President", "Preconstruction Manager", "Project Executive"] },
@@ -92,7 +108,9 @@ export const COMPANY_TYPES: CompanyType[] = [
   { id: "home_builder", label: "Home builder", hint: "Builds new houses", naics: ["236115", "236117"], roles: ["Owner", "Sales Manager", "Construction Manager"] },
   { id: "remodeler", label: "Remodeler", hint: "Renovations, kitchens, additions", naics: ["236118"], roles: ["Owner", "Sales Manager", "Project Manager"] },
   { id: "architect", label: "Architect", hint: "Designs buildings", naics: ["541310"], roles: ["Principal", "Partner", "Project Architect"] },
+  { id: "architectural_firm", label: "Architectural firm", hint: "Architecture practices", naics: ["541310"], roles: ["Principal", "Partner", "Managing Director"] },
   { id: "engineer", label: "Engineer", hint: "Structural, civil or MEP", naics: ["541330"], roles: ["Principal", "Partner", "Project Engineer"] },
+  { id: "structural_engineering", label: "Structural engineering firm", hint: "Structural design and calcs", naics: ["541330"], roles: ["Principal", "Partner", "Structural Engineer"] },
   { id: "interior", label: "Interior designer", hint: "Interiors and fit-outs", naics: ["541410"], roles: ["Principal", "Founder", "Senior Designer"] },
   { id: "supplier", label: "Supplier / manufacturer", hint: "Sells materials or products", naics: [], roles: ["Owner", "Sales Manager", "Business Development"] },
   { id: "other", label: "Other", hint: "Something else", naics: [], roles: [] },
@@ -321,6 +339,91 @@ export interface LineTemplate {
   enabled: boolean;
 }
 
+export interface CategoryMessage { subject: string; message: string; }
+
+export interface MessageCategory { id: string; label: string; keywords: string[]; }
+
+// Mirror of backend constants.MESSAGE_CATEGORIES — order matters (more specific first).
+export const MESSAGE_CATEGORIES: MessageCategory[] = [
+  { id: "structural_engineering", label: "Structural Engineering Firms", keywords: ["structural eng", "structural"] },
+  { id: "engineering_firm", label: "Engineering Firms", keywords: ["engineering", "engineers", "engineer"] },
+  { id: "architectural_firm", label: "Architectural Firms", keywords: ["architectural"] },
+  { id: "architect", label: "Architects", keywords: ["architect"] },
+  { id: "design_build", label: "Design-Build Firms", keywords: ["design-build", "design build", "designbuild"] },
+  { id: "adu_builder", label: "ADU Builders", keywords: ["adu", "accessory dwelling", "granny flat", "casita"] },
+  { id: "pool_contractor", label: "Pool Contractors", keywords: ["pool", "spa"] },
+  { id: "landscape_contractor", label: "Landscape Contractors", keywords: ["landscape", "landscaping", "lawn", "nursery"] },
+  { id: "outdoor_contractor", label: "Outdoor Contractors", keywords: ["outdoor", "patio", "deck", "hardscape", "pergola", "fence"] },
+  { id: "home_builder", label: "Home Builders", keywords: ["home builder", "homebuilder", "custom home", "new home", "homes"] },
+  { id: "commercial_contractor", label: "Commercial Contractors", keywords: ["commercial"] },
+  { id: "residential_contractor", label: "Residential Contractors", keywords: ["residential"] },
+  { id: "general_contractor", label: "General Contractors", keywords: ["general contractor", "general construction", "builders", "building", "construction", "contractor", "contracting"] },
+];
+export const DEFAULT_CATEGORY = "general_contractor";
+export const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(MESSAGE_CATEGORIES.map((c) => [c.id, c.label]));
+
+export const SAMPLE_CATEGORY_MESSAGES: Record<string, CategoryMessage> = {
+  general_contractor: {
+    subject: "Drafting support for {{company}}",
+    message: "Hi {{first_name}},\n\nI came across CADRI and wanted to reach out.\n\nWe provide professional architectural drafting and permit drawing services to help general contractors manage projects more efficiently and meet project deadlines.\n\nIf your team ever needs additional drafting support, we'd be happy to help.\n\nWould you be open to a quick conversation?\n\nBest regards,\nCADRI Team",
+  },
+  home_builder: {
+    subject: "Permit-ready drafting for {{company}}",
+    message: "Hi {{first_name}},\n\nI wanted to connect with you regarding CADRI's residential building projects.\n\nWe support home builders with detailed architectural drafting and permit-ready plans, helping streamline the planning and permitting process.\n\nWould additional drafting support be useful for your upcoming projects?\n\nBest regards,\nCADRI Team",
+  },
+  commercial_contractor: {
+    subject: "Drafting & permit support for {{company}}",
+    message: "Hi {{first_name}},\n\nI came across CADRI and wanted to introduce our drafting services.\n\nWe provide architectural drafting and permit drawing support for commercial construction projects, helping contractors handle drawing requirements and project workloads.\n\nWould you be interested in exploring how we could support your team?\n\nBest regards,\nCADRI Team",
+  },
+  residential_contractor: {
+    subject: "Residential drafting support for {{company}}",
+    message: "Hi {{first_name}},\n\nI noticed CADRI works in residential construction and wanted to reach out.\n\nWe help residential contractors with architectural drafting and permit drawings, providing extra support when project workloads increase.\n\nWould you be open to discussing potential collaboration?\n\nBest regards,\nCADRI Team",
+  },
+  pool_contractor: {
+    subject: "Pool permit plans for {{company}}",
+    message: "Hi {{first_name}},\n\nI came across CADRI and wanted to introduce our services.\n\nWe provide pool-related drafting and permit plan support to help pool contractors prepare the drawings needed for their projects.\n\nIf your team ever needs reliable drafting assistance, we'd be happy to connect.\n\nBest regards,\nCADRI Team",
+  },
+  landscape_contractor: {
+    subject: "Landscape permit plans for {{company}}",
+    message: "Hi {{first_name}},\n\nI wanted to reach out after coming across CADRI.\n\nWe provide landscape-related drafting and permit drawing services to support contractors with project documentation and drawing requirements.\n\nWould additional drafting capacity be helpful for your team?\n\nBest regards,\nCADRI Team",
+  },
+  outdoor_contractor: {
+    subject: "Permit drawings for {{company}}",
+    message: "Hi {{first_name}},\n\nI came across CADRI and wanted to introduce our services.\n\nWe support outdoor construction contractors with professional drafting and permit drawings, helping manage documentation requirements across projects.\n\nWould you be interested in having an additional drafting resource for your team?\n\nBest regards,\nCADRI Team",
+  },
+  adu_builder: {
+    subject: "ADU permit plans for {{company}}",
+    message: "Hi {{first_name}},\n\nI noticed CADRI works in the ADU construction space.\n\nWe provide architectural drafting and ADU permit plan support to help builders prepare project drawings and manage their design documentation workload.\n\nWould you be open to discussing how we could support your upcoming ADU projects?\n\nBest regards,\nCADRI Team",
+  },
+  architect: {
+    subject: "Drafting support for {{company}}",
+    message: "Hi {{first_name}},\n\nI came across your work at CADRI and wanted to introduce our services.\n\nWe provide architectural drafting support to architects, helping manage drawing workloads and provide additional production capacity when needed.\n\nWould you be open to exploring a potential working relationship?\n\nBest regards,\nCADRI Team",
+  },
+  architectural_firm: {
+    subject: "Drafting capacity for {{company}}",
+    message: "Hi {{first_name}},\n\nI wanted to connect with you regarding CADRI.\n\nWe offer architectural drafting support for firms looking to expand their production capacity, manage busy workloads, and keep projects moving efficiently.\n\nWould additional drafting resources be valuable for your team?\n\nBest regards,\nCADRI Team",
+  },
+  design_build: {
+    subject: "Permit & drafting support for {{company}}",
+    message: "Hi {{first_name}},\n\nI came across CADRI and wanted to introduce our architectural drafting services.\n\nWe support design-build firms with drafting and permit drawing requirements, providing additional production capacity to help manage project demands.\n\nWould you be interested in discussing potential collaboration?\n\nBest regards,\nCADRI Team",
+  },
+  engineering_firm: {
+    subject: "Drafting support for {{company}}",
+    message: "Hi {{first_name}},\n\nI wanted to reach out after discovering CADRI.\n\nWe provide professional drafting support to engineering firms, helping teams manage technical drawing workloads and meet project deadlines.\n\nIf your team needs additional drafting capacity, we'd be happy to explore how we can help.\n\nBest regards,\nCADRI Team",
+  },
+  structural_engineering: {
+    subject: "Structural drafting support for {{company}}",
+    message: "Hi {{first_name}},\n\nI came across CADRI and wanted to introduce our drafting services.\n\nWe provide structural drafting support to help engineering teams manage drawing production and handle additional project workloads.\n\nWould you be open to a quick conversation about how we could support your team?\n\nBest regards,\nCADRI Team",
+  },
+};
+
+/** Best-guess message category for a company from its name (and domain). Mirror of backend detect_category. */
+export function detectCategory(name: string, domain = ""): string {
+  const hay = `${name} ${domain}`.toLowerCase();
+  for (const c of MESSAGE_CATEGORIES) if (c.keywords.some((k) => hay.includes(k))) return c.id;
+  return DEFAULT_CATEGORY;
+}
+
 export interface FinderSettings {
   /** Job titles to look for, per company type; "default" is used for any other company */
   roles: Record<string, string[]>;
@@ -334,6 +437,8 @@ export interface FinderSettings {
   /** The agent's message when nothing is looked up; {{greeting}} is "Hi Alfonso," or "Hi CTC Contractors team," */
   agentSubject: string;
   agentMessage: string;
+  /** Per-category "without enrichment" messages, keyed by MESSAGE_CATEGORIES id */
+  categoryMessages: Record<string, CategoryMessage>;
   emailsPerDay: number;
 }
 
@@ -369,6 +474,7 @@ export const DEFAULT_SETTINGS: FinderSettings = {
     "We specialize in permit-ready plans, drafting, and renderings, with years of experience and a proven track record of successful projects. " +
     "We can provide work samples and client references upon request. In return, we will refer construction opportunities to your company and " +
     "offer referral fees for every successful referral and creating new business opportunities for both of us.\n\nGary | Design Head\nCADTRI | (737) 237-2736",
+  categoryMessages: {},
   emailsPerDay: 30,
 };
 
@@ -410,15 +516,39 @@ export function pickLine(c: Facts, templates: LineTemplate[]): { line: string; t
   return null;
 }
 
-/** The email as this person will get it */
+/** Mirror of backend category_for: the form's type when it maps to a category, else guessed from the name */
+export function categoryFor(company: Pick<Company, "companyType" | "name" | "domain">): string {
+  const t = company.companyType;
+  const mapped = t === "gc" ? "general_contractor" : t === "engineer" ? "engineering_firm" : t && t in CATEGORY_LABEL ? t : "";
+  return mapped || detectCategory(company.name, company.domain ?? "");
+}
+
+/** Mirror of backend mailbox.with_line: the opening goes at {{personal_line}}, else right after the greeting */
+function withLine(message: string, line: string): string {
+  const token = /\{\{\s*personal_line\s*\}\}\n*/g;
+  if (token.test(message)) return message.replace(token, line ? `${line}\n\n` : "");
+  if (!line) return message;
+  const i = message.indexOf("\n\n");
+  const head = i < 0 ? "" : message.slice(0, i);
+  if (i >= 0 && head.length <= 60 && (head.trimEnd().endsWith(",") || head.includes("{{greeting}}")))
+    return `${head}\n\n${line}\n\n${message.slice(i + 2)}`;
+  return `${line}\n\n${message}`;
+}
+
+/** The email as this person will get it (mirror of backend mailbox.render) */
 export function renderEmail(settings: FinderSettings, company: Company, contact: Contact) {
   const first = contact.title === "Company email" ? `${company.name} team` : contact.name.split(" ")[0];
+  const cm = settings.categoryMessages[categoryFor(company)];
+  const useCat = !!cm?.message.trim();
+  const subject = contact.aiSubject?.trim() || (useCat && cm.subject.trim()) || settings.subject;
+  const message = useCat ? cm.message.trim() : settings.message;
   const fill = (s: string) =>
     s
-      .replace(/\{\{\s*first_name\s*\}\}/g, first)
+      .replace(/\{\{\s*greeting\s*\}\}/g, first ? `Hi ${first},` : "Hi there,")
+      .replace(/\{\{\s*first_name\s*\}\}/g, first || "there")
       .replace(/\{\{\s*company\s*\}\}/g, company.name)
-      .replace(/\{\{\s*personal_line\s*\}\}\n*/g, contact.personalLine ? `${contact.personalLine}\n\n` : "");
-  return { subject: fill(settings.subject), body: fill(settings.message).trim() };
+      .replace(/\{\{\s*city\s*\}\}/g, company.city ?? "");
+  return { subject: fill(subject), body: fill(withLine(message, contact.personalLine.trim())).trim() };
 }
 
 /** "https://www.saffronline.example/" -> "saffronline.example" */

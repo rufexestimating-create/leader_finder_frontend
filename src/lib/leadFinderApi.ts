@@ -46,6 +46,7 @@ function toContact(r: Row): Contact {
     emailSource: r.email_source ?? "—",
     linkedin: r.linkedin ?? null,
     personalLine: r.personal_line ?? "",
+    aiSubject: r.ai_subject ?? "",
     selected: !!r.selected,
     sentAt: r.sent_at ?? null,
     sendError: r.send_error ?? null,
@@ -134,7 +135,8 @@ export function toSettings(r: Row): { settings: FinderSettings; status: Record<T
     settings: {
       roles: r.roles, skipSites: r.skip_sites, templates: r.templates, subject: r.subject ?? "", message: r.message ?? "",
       dailyLimit: r.daily_limit, atOnce: r.at_once, tools: r.tools,
-      agentSubject: r.agent_subject ?? "", agentMessage: r.agent_message ?? "", emailsPerDay: r.emails_per_day ?? 30,
+      agentSubject: r.agent_subject ?? "", agentMessage: r.agent_message ?? "",
+      categoryMessages: r.category_messages ?? {}, emailsPerDay: r.emails_per_day ?? 30,
     },
     status: { ...DEFAULT_STATUS, ...(r.tool_status ?? {}) },
   };
@@ -144,7 +146,8 @@ export function toSettingsBody(s: FinderSettings) {
   return {
     roles: s.roles, skip_sites: s.skipSites, templates: s.templates, subject: s.subject, message: s.message,
     daily_limit: s.dailyLimit, at_once: s.atOnce, tools: s.tools,
-    agent_subject: s.agentSubject, agent_message: s.agentMessage, emails_per_day: s.emailsPerDay,
+    agent_subject: s.agentSubject, agent_message: s.agentMessage,
+    category_messages: s.categoryMessages, emails_per_day: s.emailsPerDay,
   };
 }
 
@@ -173,6 +176,8 @@ export interface AgentRun {
     log?: { t: string; text: string }[];
   };
   error: string | null;
+  /** From Elastic Email (this run's channel); null until Elastic has counted one of its emails */
+  mail?: { delivered: number; opened: number; clicked: number; bounced: number } | null;
   created_at: string;
   finished_at: string | null;
   companies?: Company[];

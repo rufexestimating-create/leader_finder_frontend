@@ -36,6 +36,25 @@ export function nowLine(run: AgentRun): string {
   return step ? DOING[step.id] ?? step.label : "Getting ready to start";
 }
 
+/** What happened to this agent's emails, counted by Elastic Email (spans: it also sits inside a row's button) */
+export function MailStats({ run }: { run: AgentRun }) {
+  const m = run.mail;
+  if (!m) return null;
+  const pct = (n: number) => (m.delivered ? `${Math.round((n / m.delivered) * 100)}%` : "–");
+  const items: [string, number, string][] = [
+    ["Delivered", m.delivered, ""], ["Opened", m.opened, pct(m.opened)], ["Clicked", m.clicked, pct(m.clicked)], ["Bounced", m.bounced, ""],
+  ];
+  return (
+    <span className="ms" aria-label="Email results from Elastic Email">
+      {items.map(([label, n, rate]) => (
+        <span key={label} className={`ms-item${label === "Bounced" && n ? " is-bad" : ""}`}>
+          <strong>{n}</strong><span>{label}{rate && <em> {rate}</em>}</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 /** One working agent: where it is in its steps, in plain words, with open and stop at hand */
 export function LiveCard({ run, onOpen, onStop, onCollapse }: { run: AgentRun; onOpen: (id: string) => void; onStop?: () => void; onCollapse?: () => void }) {
   const st = STATUS[run.status];
@@ -83,6 +102,7 @@ export function LiveCard({ run, onOpen, onStop, onCollapse }: { run: AgentRun; o
           <small>{running && HELP[running.id] ? HELP[running.id] : ""}{last ? `${running && HELP[running.id] ? " · " : ""}Last: ${last.text}` : ""}</small>
         </div>
       </div>
+      <MailStats run={run} />
     </li>
   );
 }

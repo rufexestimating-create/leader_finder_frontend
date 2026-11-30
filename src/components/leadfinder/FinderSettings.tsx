@@ -1,18 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
-import { Gauge, Inbox, MessageSquareText, Minus, Plus, RotateCcw, SlidersHorizontal, Trash2, UserSearch } from "lucide-react";
+import { Gauge, Inbox, Mail, MessageSquareText, Minus, Plus, RotateCcw, SlidersHorizontal, Trash2, UserSearch } from "lucide-react";
 import {
   COMPANY_TYPES,
   DEFAULT_ROLES,
   DEFAULT_SETTINGS,
   type FinderSettings,
   type LineTemplate,
+  MESSAGE_CATEGORIES,
+  SAMPLE_CATEGORY_MESSAGES,
   TEMPLATE_VARIABLES,
   type ToolId,
   fillTemplate,
 } from "@/lib/leadFinder";
 import type { ConfirmRequest } from "@/components/dashboard/ConfirmDialog";
+import { Pagination, usePagination } from "@/components/dashboard/Pagination";
 import type { Mailbox } from "@/lib/leadFinderApi";
 import { ChipInput } from "./Chips";
 import { Select } from "./Dropdown";
@@ -29,7 +32,7 @@ const SPEEDS: [number, string][] = [[1, "Slow"], [2, "Balanced"], [3, "Fast"], [
 const clampDaily = (n: number) => Math.min(500, Math.max(1, Math.round(n)));
 const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-export type SettingsSection = "people" | "mailbox" | "lines" | "limits" | "advanced";
+export type SettingsSection = "people" | "mailbox" | "messages" | "lines" | "limits" | "advanced";
 type Section = SettingsSection;
 
 /** Everything a non-technical user changes day to day, one topic at a time */
@@ -56,12 +59,17 @@ export function FinderSettingsPanel({
   initialSection?: SettingsSection;
   onSection?: (s: SettingsSection) => void;
 }) {
-  const [draft, setDraft] = useState<FinderSettings>(settings);
+  const withSamples = (s: FinderSettings): FinderSettings => {
+    const filled = { ...s.categoryMessages };
+    for (const c of MESSAGE_CATEGORIES) filled[c.id] = SAMPLE_CATEGORY_MESSAGES[c.id];
+    return { ...s, categoryMessages: filled };
+  };
+  const [draft, setDraft] = useState<FinderSettings>(() => withSamples(settings));
   // When the saved settings change (after Save or a reload), start the draft from them again
   const [base, setBase] = useState(settings);
   if (base !== settings) {
     setBase(settings);
-    setDraft(settings);
+    setDraft(withSamples(settings));
   }
   const [tried, setTried] = useState(false);
   const [section, setSectionState] = useState<Section>(initialSection);
@@ -70,8 +78,16 @@ export function FinderSettingsPanel({
     onSection?.(s);
   };
   const [roleType, setRoleType] = useState("default");
+  const [openCats, setOpenCats] = useState<string[]>([]);
+  const catPager = usePagination(MESSAGE_CATEGORIES, "messages", 5);
+  const allPageCatsOpen = catPager.pageItems.every((c) => openCats.includes(c.id));
+  const toggleCat = (id: string) =>
+    setOpenCats((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const set = <K extends keyof FinderSettings>(k: K, v: FinderSettings[K]) => setDraft((d) => ({ ...d, [k]: v }));
+  const setCat = (id: string, patch: Partial<{ subject: string; message: string }>) =>
+    set("categoryMessages", { ...draft.categoryMessages, [id]: { ...(draft.categoryMessages[id] ?? { subject: "", message: "" }), ...patch } });
+  const catsSet = MESSAGE_CATEGORIES.filter((c) => draft.categoryMessages[c.id]?.message?.trim()).length;
   const setTemplate = (id: string, patch: Partial<LineTemplate>) => set("templates", draft.templates.map((t) => (t.id === id ? { ...t, ...patch } : t)));
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings);
   const noRoles = !draft.roles.default?.length;
@@ -83,6 +99,7 @@ export function FinderSettingsPanel({
   const sections: { id: Section; icon: React.ReactNode; title: string; sub: string }[] = [
     { id: "people", icon: <UserSearch size={18} />, title: "Who to look for", sub: `${draft.roles.default?.length ?? 0} job titles` },
     { id: "mailbox", icon: <Inbox size={18} />, title: "Your mailbox", sub: mailbox?.connected ? mailbox.email ?? "Connected" : "Not connected" },
+    { id: "messages", icon: <Mail size={18} />, title: "Category messages", sub: catsSet ? `${catsSet} of ${MESSAGE_CATEGORIES.length} written` : "Without enrichment" },
     { id: "lines", icon: <MessageSquareText size={18} />, title: "Personal lines", sub: `${activeLines} in use` },
     { id: "limits", icon: <Gauge size={18} />, title: "Daily limits", sub: `${draft.dailyLimit} a day, ${draft.atOnce} at once` },
     { id: "advanced", icon: <SlidersHorizontal size={18} />, title: "Connect your tools", sub: toolStatus.hunter.connected ? `${connectedTools} of ${toolList.length} connected` : "Hunter key needed" },
@@ -97,6 +114,17 @@ export function FinderSettingsPanel({
     }
     onSave({ ...draft, templates: draft.templates.filter((t) => t.text.trim()) });
     setTried(false);
+  };
+
+  const saveCategory = (id: string) => {
+    const updated = draft.categoryMessages[id] ?? { subject: "", message: "" };
+    onSave({
+      ...settings,
+      categoryMessages: {
+        ...settings.categoryMessages,
+        [id]: updated,
+      },
+    });
   };
 
 
@@ -165,6 +193,75 @@ export function FinderSettingsPanel({
               <p>The address your emails are sent from. A copy of each goes to its Sent folder, and replies arrive in its inbox.</p>
             </header>
             <MailboxSettings mailbox={mailbox} onChange={onMailbox} notify={notify} confirm={confirm} />
+          </>
+        )}
+
+        {section === "messages" && (
+          <>
+            <header className="lf-set-head">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexWrap: "wrap" }}>
+                <h3>Category messages <span className="lf-set-count">{catsSet} of {MESSAGE_CATEGORIES.length} written</span></h3>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    const ids = catPager.pageItems.map((c) => c.id);
+                    setOpenCats((prev) =>
+                      allPageCatsOpen ? prev.filter((x) => !ids.includes(x)) : Array.from(new Set([...prev, ...ids]))
+                    );
+                  }}
+                >
+                  {allPageCatsOpen ? "Collapse all" : "Show all messages"}
+                </button>
+              </div>
+              <p>The email sent <strong>without enrichment</strong>, one per kind of company. The agent picks the matching message for each company it finds — by the kind you chose, or by the company&apos;s name for a directory. Anything left blank falls back to your default message.</p>
+            </header>
+            <ul className="lf-cats">
+              {catPager.pageItems.map((c) => {
+                const m = draft.categoryMessages[c.id] ?? { subject: "", message: "" };
+                const savedM = settings.categoryMessages[c.id] ?? { subject: "", message: "" };
+                const catDirty = m.subject !== savedM.subject || m.message !== savedM.message;
+                const written = !!m.message.trim();
+                const open = openCats.includes(c.id);
+                return (
+                  <li key={c.id} className={open ? "is-open" : undefined}>
+                    <button type="button" className="lf-cat-head" aria-expanded={open} onClick={() => toggleCat(c.id)}>
+                      <span className="lf-cat-name">{c.label}</span>
+                      <span className={`lf-cat-badge${written ? " is-set" : ""}`}>{written ? "Written" : "Not set"}</span>
+                      <Plus size={16} className="lf-cat-chevron" aria-hidden="true" />
+                    </button>
+                    {open && (
+                      <div className="lf-cat-body">
+                        <label className="ag-field">
+                          <span className="field-label">Subject</span>
+                          <input className="input" value={m.subject} maxLength={200}
+                            onChange={(e) => setCat(c.id, { subject: e.target.value })} placeholder="e.g. Drafting support for {{company}}" />
+                        </label>
+                        <label className="ag-field">
+                          <span className="field-label">Message</span>
+                          <textarea className="input textarea" rows={9} value={m.message} maxLength={5000}
+                            onChange={(e) => setCat(c.id, { message: e.target.value })} placeholder="{{greeting}}&#10;&#10;Write the message for this kind of company." />
+                        </label>
+                        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.5rem", marginTop: "0.5rem" }}>
+                          {catDirty && (
+                            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCat(c.id, savedM)}>
+                              Discard
+                            </button>
+                          )}
+                          <button type="button" className="btn btn-primary btn-sm" disabled={!catDirty} onClick={() => saveCategory(c.id)}>
+                            Save message
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <Pagination {...catPager} noun="categories" />
+            <p className="field-hint">
+              You can use <code>{"{{greeting}}"}</code>, <code>{"{{first_name}}"}</code>, <code>{"{{company}}"}</code>. Blank ones use your default message.
+            </p>
           </>
         )}
 

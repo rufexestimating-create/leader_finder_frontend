@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, Plus, RotateCw } from "lucide-react";
 import type { ConfirmRequest } from "@/components/dashboard/ConfirmDialog";
 import { AGENT_ACTIVE, type AgentRun, call, send, toAgentRun } from "@/lib/leadFinderApi";
-import { LiveCard, LiveRow } from "./LiveAgent";
+import { LiveCard, LiveRow, MailStats } from "./LiveAgent";
 import { MODE_LABEL, STATUS, canResume, runName, statusLabel } from "./agentRun";
 
 const LIVE_MS = 4000;
@@ -106,6 +106,7 @@ export function AgentsPanel({
           <span className="rc-main">
             <span className="rc-name">{runName(run)}</span>
             <span className="rc-meta">{statusLabel(run)}{when ? ` · ${when}` : ""} · {MODE_LABEL[run.mode]}</span>
+            <MailStats run={run} />
           </span>
           <span className="rc-stats">{bits}</span>
           <ArrowUpRight size={16} className="rc-go" aria-hidden="true" />

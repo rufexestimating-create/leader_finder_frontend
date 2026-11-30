@@ -295,6 +295,7 @@ export function LeadFinderPage({
               startWithBrief={agentBrief.open}
               bulkDefaults={{ subject: settings.agentSubject, message: settings.agentMessage }}
               smartDefaults={{ subject: settings.subject, message: settings.message }}
+              categoryMessages={settings.categoryMessages}
               onOpenCompany={async (id) => { await load(); setOpenId(id); }}
               onSeeResults={(id) => { setResultsRun(id); setStatus("all"); setAgentRun(null); show("results"); }}
               onClosed={() => { setAgentRun(null); setAgentBrief((b) => ({ open: false, nonce: b.nonce + 1 })); }}

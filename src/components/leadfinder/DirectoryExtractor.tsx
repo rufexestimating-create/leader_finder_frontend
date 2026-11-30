@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Layers, Square, Terminal, Zap } from "lucide-react";
+import { MESSAGE_CATEGORIES } from "@/lib/leadFinder";
 
 const EXTRACTOR_URL = process.env.NEXT_PUBLIC_EXTRACTOR_URL ?? "http://127.0.0.1:8002";
 
@@ -19,10 +20,11 @@ const PAGE_OPTS: { label: string; value: number | null }[] = [
 type Stat = { total: number; with_website: number; with_email: number; with_phone: number; with_license: number };
 const EMPTY: Stat = { total: 0, with_website: 0, with_email: 0, with_phone: 0, with_license: 0 };
 
-export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: string, count: number) => void }) {
+export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: string, count: number, category: string) => void }) {
   const [url, setUrl] = useState("");
   const [fast, setFast] = useState(true);
   const [maxPages, setMaxPages] = useState<number | null>(null);
+  const [category, setCategory] = useState("");
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -61,9 +63,11 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
         const d = await r.json();
         const lines: string[] = (d.results ?? []).flatMap((rec: Record<string, unknown>) => {
           const emails = (rec.emails as string[] | undefined) ?? (rec.email ? [rec.email as string] : []);
-          return emails.map((e) => `${e}, ${(rec.name as string) || ""}`);
+          // The scraped name is the company's, not a person's: "email,,Company" (separators in it would split the line)
+          const company = ((rec.name as string) || "").replace(/[,;\t\r\n]/g, " ").trim();
+          return emails.map((e) => `${e},,${company}`);
         });
-        onSendEmails(lines.join("\n"), lines.length);
+        onSendEmails(lines.join("\n"), lines.length, category);
       } catch {}
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,15 +111,26 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
             </button>
           </div>
 
-          <div className="dx-pages" role="group" aria-label="Max pages">
+          <label className="dx-pages">
             <span className="ag-label">Pages</span>
-            {PAGE_OPTS.map((o) => (
-              <button key={String(o.value)} type="button" className={maxPages === o.value ? "is-on" : ""}
-                aria-pressed={maxPages === o.value} onClick={() => setMaxPages(o.value)} disabled={running}>
-                {o.label}
-              </button>
-            ))}
-          </div>
+            <select className="input" value={maxPages ?? ""} disabled={running}
+              onChange={(e) => setMaxPages(e.target.value ? Number(e.target.value) : null)}>
+              {PAGE_OPTS.map((o) => (
+                <option key={String(o.value)} value={o.value ?? ""}>{o.label}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="dx-pages">
+            <span className="ag-label">Category</span>
+            <select className="input" value={category} disabled={running}
+              onChange={(e) => setCategory(e.target.value)}>
+              <option value="">Auto-detect</option>
+              {MESSAGE_CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>{c.label}</option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <button type="button" className={`ag-launch${running ? " dx-stop" : ""}`}

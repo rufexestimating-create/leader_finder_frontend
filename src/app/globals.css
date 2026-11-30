@@ -5029,6 +5029,13 @@ body { background: var(--bg); }
 .rc-meta { font-size: 0.74rem; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rc.is-bad .rc-meta { color: var(--danger); }
 .rc-stats { font: 500 0.7rem var(--font-mono); color: var(--text-2); white-space: nowrap; }
+/* Delivered / Opened / Clicked / Bounced from Elastic Email, on each agent */
+.ms { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; margin-top: 0.35rem; }
+.lc .ms { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px dashed var(--border-strong); }
+.ms-item { display: inline-flex; align-items: baseline; gap: 0.3rem; font-size: 0.72rem; color: var(--text-3); }
+.ms-item strong { font: 600 0.85rem var(--font-mono); color: var(--text); }
+.ms-item em { font-style: normal; color: var(--text-2); }
+.ms-item.is-bad strong { color: var(--danger); }
 .rc-go { color: var(--text-3); transition: transform 0.3s var(--ease-arch), color 0.2s; }
 .rc-body:hover .rc-go { color: var(--orange); transform: translate(2px, -2px); }
 .rc-act { flex: none; display: inline-flex; align-items: center; gap: 0.3rem; height: 28px; margin-left: 0.4rem; padding: 0 0.55rem; border: 1px solid var(--line-ink); background: transparent;
@@ -5444,12 +5451,24 @@ body { background: var(--bg); }
 .dx-row { display: flex; flex-direction: column; gap: 0.75rem; }
 @media (min-width: 700px) { .dx-row { flex-direction: row; align-items: flex-start; gap: 1rem; } }
 .dx-modes { flex: 1; min-width: 0; }
-.dx-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-top: 0.1rem; }
-.dx-pages .ag-label { margin-right: 0.1rem; }
-.dx-pages button { padding: 0.3rem 0.7rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); font: 500 0.78rem var(--font-mono); cursor: pointer; color: var(--text-2); transition: all 0.15s; }
-.dx-pages button.is-on { background: var(--orange); color: var(--on-orange); border-color: var(--orange); }
-.dx-pages button:hover:not(.is-on):not(:disabled) { border-color: var(--border-strong); background: var(--surface-2); color: var(--text); }
-.dx-pages button:disabled { opacity: 0.5; cursor: not-allowed; }
+.ag-cat-list { margin: 0.5rem 0 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.25rem; }
+.ag-cat-list li { font: 500 0.85rem var(--font-mono); color: var(--text); }
+.lf-set-count { font: 500 0.72rem var(--font-mono); color: var(--text-2); margin-left: 0.5rem; }
+.lf-cats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.lf-cats li { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.lf-cats li.is-open { border-color: var(--border-strong); }
+.lf-cat-head { width: 100%; display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.9rem; background: none; border: 0; cursor: pointer; text-align: left; color: var(--text); font-weight: 600; font-size: 0.9rem; }
+.lf-cat-head:hover { background: var(--surface-2); }
+.lf-cat-name { flex: 1; }
+.lf-cat-badge { font: 500 0.68rem var(--font-mono); text-transform: uppercase; letter-spacing: 0.03em; color: var(--text-2); padding: 0.15rem 0.5rem; border-radius: 999px; background: var(--surface-3); }
+.lf-cat-badge.is-set { color: var(--on-orange); background: var(--orange); }
+.lf-cat-chevron { color: var(--text-2); transition: transform 0.15s; }
+.lf-cats li.is-open .lf-cat-chevron { transform: rotate(45deg); }
+.lf-cat-body { padding: 0.25rem 0.9rem 0.9rem; display: flex; flex-direction: column; gap: 0.75rem; border-top: 1px solid var(--border); }
+.dx-pages { display: flex; align-items: center; gap: 0.5rem; padding-top: 0.1rem; }
+.dx-pages .ag-label { margin-right: 0.1rem; white-space: nowrap; }
+.dx-pages select.input { width: auto; min-width: 5rem; padding: 0.4rem 0.7rem; cursor: pointer; }
+.dx-pages select.input:disabled { opacity: 0.5; cursor: not-allowed; }
 .dx-stop { background: var(--surface-3) !important; color: var(--text) !important; border: 1px solid var(--border-strong) !important; box-shadow: none !important; }
 .dx-stop:hover:not(:disabled) { background: var(--danger-soft) !important; color: var(--danger) !important; border-color: var(--danger) !important; transform: none !important; }
 .dx-results { display: flex; flex-direction: column; gap: 0.85rem; }

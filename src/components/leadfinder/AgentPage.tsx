@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { CountUp, SplitWords } from "@/components/motion";
 import type { ConfirmRequest } from "@/components/dashboard/ConfirmDialog";
-import { COMPANY_TYPES, COUNTRIES, US_STATES } from "@/lib/leadFinder";
+import { CATEGORY_LABEL, COMPANY_TYPES, COUNTRIES, US_STATES, detectCategory } from "@/lib/leadFinder";
 import { AGENT_ACTIVE, type AgentRun, type Mailbox, call, send, toAgentRun } from "@/lib/leadFinderApi";
 import { MODE_LABEL, STATUS, canResume, place, progressOf, runName, siteOf, statusLabel, typeLabel } from "./agentRun";
 import { AgentsPanel } from "./AgentsPanel";
@@ -61,7 +61,8 @@ const MODES: {
 export function parseRecipients(text: string): Recipient[] {
   const out: Recipient[] = [];
   for (const raw of text.split(/\r?\n/)) {
-    const cells = raw.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, "")).filter(Boolean);
+    // Empty cells keep their place, so "email,,Company" means no name and a company
+    const cells = raw.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
     const email = cells.find((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c));
     if (!email) continue;
     const rest = cells.filter((c) => c !== email);
@@ -109,11 +110,14 @@ export function AgentPage({
   onOpenMailbox,
   bulkDefaults,
   smartDefaults,
+  categoryMessages,
 }: {
   /** Saved subject and message offered on the message step: without enrichment and bulk send */
   bulkDefaults: { subject: string; message: string };
   /** Saved subject and message offered with enrichment ({{personal_line}} is written per person) */
   smartDefaults: { subject: string; message: string };
+  /** Per-category "without enrichment" messages from Settings, keyed by category id */
+  categoryMessages: Record<string, { subject: string; message: string }>;
   mailbox: Mailbox | null;
   notify: (msg: string, isError?: boolean) => void;
   confirm: (r: ConfirmRequest) => void;
@@ -137,7 +141,6 @@ export function AgentPage({
     list: "", subject: "", message: "",
   });
   // "Check link": page 1 of the pasted directory, opened by the server
-  const [dirCheck, setDirCheck] = useState<{ url: string; state: "checking" | "ok" | "bad"; text: string } | null>(null);
   const recipients = form.mode === "bulk" ? parseRecipients(form.list) : [];
   const [starting, setStarting] = useState(false);
   const [showForm, setShowForm] = useState(startWithBrief);
@@ -186,20 +189,24 @@ export function AgentPage({
   };
 
   const start = async () => {
-    const isSmartLaunch = form.mode === "smart" && step === 2;
-    if (step < 3 && !isSmartLaunch) return goTo((step + 1) as 2 | 3);
-    const bulk = form.mode === "bulk";
-    const directory = !bulk && form.source === "directory";
-    const gap = isSmartLaunch ? missing(2) : missing(3);
+    const bulkMode = form.mode === "bulk";
+    const directory = !bulkMode && form.source === "directory";
+    // Only bulk has a message step (3). Smart and fast city-search launch from step 2.
+    // Fast + directory launches from its own popup, not this button.
+    const launchNow = step === 3 || (step === 2 && !bulkMode && !directory);
+    if (!launchNow) {
+      if (step === 1) return goTo(2);
+      if (step === 2 && bulkMode) return goTo(3);
+      return;
+    }
+    const gap = bulkMode ? missing(3) : missing(2);
     if (gap) return notify(gap, true);
     setStarting(true);
-    const target = directory
-      ? { source: "directory", directory_url: form.directory_url.trim(), country: "United States", company_type: form.company_type, limit: form.limit }
-      : { source: "maps", country: form.country, state: us ? form.state : "", city: form.city, company_type: form.company_type, limit: form.limit };
-    // Smart mode uses the saved message from settings (no manual message step)
-    const subject = isSmartLaunch ? (smartDefaults.subject || form.subject) : form.subject;
-    const message = isSmartLaunch ? (smartDefaults.message || form.message) : form.message;
-    const body = bulk
+    const target = { source: "maps", country: form.country, state: us ? form.state : "", city: form.city, company_type: form.company_type, limit: form.limit };
+    // City search: each company's message comes from Settings by its Kind of company (with enrichment, the AI then tailors it)
+    const subject = bulkMode ? form.subject : "";
+    const message = bulkMode ? form.message : "";
+    const body = bulkMode
       ? { mode: "bulk", recipients, subject, message }
       : { mode: form.mode, ...target, subject, message };
     const res = await call<Record<string, unknown>>("/agent/runs", send("POST", body));
@@ -208,29 +215,20 @@ export function AgentPage({
     setRun(toAgentRun(res.data));
   };
 
-  const launchBulkDirect = async (list: string, subject: string, message: string) => {
+  // Directory extraction done: send each company its category's message from Settings (no single message)
+  const launchBulkDirect = async (list: string, forcedCategory = "") => {
     setStarting(true);
     const recs = parseRecipients(list);
-    const body = { mode: "bulk", recipients: recs, subject, message };
+    const body = { mode: "bulk", recipients: recs, subject: "", message: "", by_category: true, forced_category: forcedCategory };
     const res = await call<Record<string, unknown>>("/agent/runs", send("POST", body));
     setStarting(false);
     if (res.error || !res.data) return notify(res.error ?? "The agent couldn't start.", true);
     setRun(toAgentRun(res.data));
   };
 
-  const checkDirectory = async () => {
-    const url = form.directory_url.trim();
-    if (!url) return notify("Paste the directory's link first.", true);
-    setDirCheck({ url, state: "checking", text: "Opening page 1…" });
-    const res = await call<{ site: string; companies: number; tested: boolean }>("/agent/directory/check", send("POST", { url }));
-    if (res.error || !res.data) return setDirCheck({ url, state: "bad", text: res.error ?? "This link couldn't be checked." });
-    const d = res.data;
-    setDirCheck({
-      url, state: "ok",
-      text: `${d.companies} companies on page 1 of ${d.site}. ${d.tested
-        ? "This directory is supported: the agent goes through its pages until it has enough."
-        : "This directory hasn't been tested yet: the agent will try, but some links it finds may not be companies."}`,
-    });
+  // After a directory scrape: automatically launch sending each company its category's message from Settings
+  const confirmDirectory = (list: string, _count: number, category = "") => {
+    launchBulkDirect(list, category);
   };
 
   const stop = () =>
@@ -500,14 +498,14 @@ export function AgentPage({
   const steps = [
     { n: 1 as const, title: "How it works", value: mode.name },
     { n: 2 as const, title: bulk ? "Who gets it" : "Where to look", value: where },
-    ...(!smart ? [{ n: 3 as const, title: "Your message", value: form.subject.trim() || "Not written yet" }] : []),
+    ...(bulk ? [{ n: 3 as const, title: "Your message", value: form.subject.trim() || "Not written yet" }] : []),
   ];
   const head = step === 1
     ? { title: "How should it work?", sub: "Click the card that fits you, then press Next at the bottom." }
     : step === 2
       ? bulk ? { title: "Who should get it?", sub: "Paste your list or upload a CSV. Every address is checked first." }
         : smart ? { title: "Where should it look?", sub: "Pick a city and kind of company. AI will find owners and write a personal opening line for each." }
-        : form.source === "directory" ? { title: "Extract from a directory", sub: "Paste the directory link and start extraction. When done, write your message and launch." }
+        : form.source === "directory" ? { title: "Extract from a directory", sub: "Paste the link, choose how many pages, and start. When it's done, you confirm and each company gets its category's message from Settings." }
         : { title: "Where should it look?", sub: "A city to search, or a directory page that lists many companies." }
       : { title: "What should it say?", sub: form.mode === "smart"
           ? "Write the email. Where you put {{personal_line}}, the AI adds an opening line written for each person."
@@ -609,11 +607,7 @@ export function AgentPage({
                 </div>
               )}
               {form.mode === "fast" && form.source === "directory" ? (
-                <DirectoryExtractor onSendEmails={(list, count) => {
-                  if (!bulkDefaults.subject || !bulkDefaults.message) return notify("Settings mein pehle apna message save karo.", true);
-                  notify(`${count} contact${count === 1 ? "" : "s"} found — launching agent…`);
-                  launchBulkDirect(list, bulkDefaults.subject, bulkDefaults.message);
-                }} />
+                <DirectoryExtractor onSendEmails={(list, count, cat) => confirmDirectory(list, count, cat)} />
               ) : (
                 <div className="ag-fields">
                   <label className="ag-field">
@@ -656,7 +650,7 @@ export function AgentPage({
             </>
           ))}
 
-          {step === 3 && !smart && (
+          {step === 3 && bulk && (
             <fieldset className="ag-section">
               <legend><span>04</span> Message</legend>
               <label className="ag-field">
@@ -692,9 +686,9 @@ export function AgentPage({
               <ArrowLeft size={16} aria-hidden="true" /> {step === 1 ? "Cancel" : "Back"}
             </button>
             {!(step === 2 && form.mode === "fast" && form.source === "directory") && (
-              <button type="submit" className="ag-launch" disabled={starting || (step === 3 && !mailbox.connected)} data-magnetic>
-                {starting ? <LoaderCircle size={20} className="spin" aria-hidden="true" /> : step === 3 ? <Zap size={20} aria-hidden="true" /> : null}
-                {starting ? "Launching…" : step === 1 ? `Next: ${bulk ? "your list" : "where to look"}` : step === 2 && smart ? "Launch agent" : step === 2 ? "Next: your message" : bulk ? `Send to ${recipients.length}` : "Launch agent"}
+              <button type="submit" className="ag-launch" disabled={starting || ((step === 3 || (step === 2 && !bulk)) && !mailbox.connected)} data-magnetic>
+                {starting ? <LoaderCircle size={20} className="spin" aria-hidden="true" /> : (step === 3 || (step === 2 && !bulk)) ? <Zap size={20} aria-hidden="true" /> : null}
+                {starting ? "Launching…" : step === 1 ? `Next: ${bulk ? "your list" : "where to look"}` : step === 2 ? (bulk ? "Next: your message" : "Launch agent") : bulk ? `Send to ${recipients.length}` : "Launch agent"}
                 <ArrowRight size={20} aria-hidden="true" />
               </button>
             )}
