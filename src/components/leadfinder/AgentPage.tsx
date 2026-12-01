@@ -13,6 +13,7 @@ import { MODE_LABEL, STATUS, canResume, place, progressOf, runName, siteOf, stat
 import { AgentsPanel } from "./AgentsPanel";
 import { Combobox, Select } from "./Dropdown";
 import { DirectoryExtractor } from "./DirectoryExtractor";
+import { MailStats } from "./LiveAgent";
 
 const POLL_MS = 3000;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 7500, 10000];
@@ -218,7 +219,7 @@ export function AgentPage({
   // Directory extraction done: send each company its category's message from Settings (no single message)
   const launchBulkDirect = async (list: string, forcedCategory = "") => {
     setStarting(true);
-    const recs = parseRecipients(list);
+    const recs = parseRecipients(list).slice(0, 20); // shortcut: test cap, remove when going live
     const body = { mode: "bulk", recipients: recs, subject: "", message: "", by_category: true, forced_category: forcedCategory };
     const res = await call<Record<string, unknown>>("/agent/runs", send("POST", body));
     setStarting(false);
@@ -318,6 +319,14 @@ export function AgentPage({
             <div className="ar-hero-text">
               <h2 className="ar-title"><SplitWords text={title} /></h2>
               <p className="ar-sub">{where}</p>
+              {!bulk && run.filters.source === "directory" && run.filters.directory_url && (
+                <p className="ar-sub" style={{ marginTop: 2 }}>
+                  <a href={run.filters.directory_url} target="_blank" rel="noopener noreferrer"
+                    style={{ color: "inherit", opacity: 0.6, textDecoration: "underline", wordBreak: "break-all", fontSize: "0.85em" }}>
+                    {run.filters.directory_url}
+                  </a>
+                </p>
+              )}
               <div className="ar-actions">
                 {canResume(run) && (
                   <button type="button" className="btn btn-accent btn-lg" onClick={resume} disabled={resuming} data-magnetic>
@@ -377,6 +386,15 @@ export function AgentPage({
             <li key={label}><strong><CountUp value={value ?? 0} /></strong><span>{label}</span></li>
           ))}
         </ul>
+
+        {run.mail && (run.mail.delivered || run.mail.bounced) ? (
+          <div className="ar-mail">
+            <div className="ar-mail-head">
+              <Mail size={14} aria-hidden="true" /> <span>Email results from Elastic Email</span>
+            </div>
+            <MailStats run={run} />
+          </div>
+        ) : null}
 
         <div className="ag-grid">
           <div className="ag-panel ag-term">

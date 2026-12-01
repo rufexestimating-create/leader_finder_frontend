@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Layers, Square, Terminal, Zap } from "lucide-react";
-import { MESSAGE_CATEGORIES } from "@/lib/leadFinder";
 
 const EXTRACTOR_URL = process.env.NEXT_PUBLIC_EXTRACTOR_URL ?? "http://127.0.0.1:8002";
 
@@ -24,7 +23,6 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
   const [url, setUrl] = useState("");
   const [fast, setFast] = useState(true);
   const [maxPages, setMaxPages] = useState<number | null>(null);
-  const [category, setCategory] = useState("");
   const [running, setRunning] = useState(false);
   const [done, setDone] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -67,7 +65,7 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
           const company = ((rec.name as string) || "").replace(/[,;\t\r\n]/g, " ").trim();
           return emails.map((e) => `${e},,${company}`);
         });
-        onSendEmails(lines.join("\n"), lines.length, category);
+        onSendEmails(lines.join("\n"), lines.length, "");
       } catch {}
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -121,16 +119,6 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
             </select>
           </label>
 
-          <label className="dx-pages">
-            <span className="ag-label">Category</span>
-            <select className="input" value={category} disabled={running}
-              onChange={(e) => setCategory(e.target.value)}>
-              <option value="">Auto-detect</option>
-              {MESSAGE_CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>{c.label}</option>
-              ))}
-            </select>
-          </label>
         </div>
 
         <button type="button" className={`ag-launch${running ? " dx-stop" : ""}`}
