@@ -124,6 +124,7 @@ export function Dashboard({
   onOpenRun,
   notify,
   confirm,
+  extractingUrl,
 }: {
   companies: Company[];
   counts: Counts;
@@ -133,6 +134,8 @@ export function Dashboard({
   onOpenRun: (runId: string) => void;
   notify: (msg: string, isError?: boolean) => void;
   confirm: (r: ConfirmRequest) => void;
+  /** URL being scraped by the directory extractor right now (shows in Running now) */
+  extractingUrl?: string | null;
 }) {
   const [days, setDays] = useState(14);
   const [tab, setTab] = useState<"agents" | "leads">("agents");
@@ -220,7 +223,7 @@ export function Dashboard({
         ))}
       </ul>
 
-      <AgentsPanel notify={notify} confirm={confirm} onOpen={onOpenRun} onNew={onAgent} onRuns={setRuns} />
+      <AgentsPanel notify={notify} confirm={confirm} onOpen={onOpenRun} onNew={onAgent} onRuns={setRuns} extractingUrl={extractingUrl} />
 
       <section className="dash-section ins" aria-label="Insights">
         <div className="ins-head">

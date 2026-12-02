@@ -59,6 +59,7 @@ export function LeadFinderPage({
   // "New agent" opens the brief straight away; the nonce starts a fresh one each time
   const [agentBrief, setAgentBrief] = useState({ open: false, nonce: 0 });
   const [openId, setOpenId] = useState<string | null>(null);
+  const [extractingUrl, setExtractingUrl] = useState<string | null>(null);
   // A click in the top nav closes any open company review
   const [seenTick, setSeenTick] = useState(navTick);
   if (seenTick !== navTick) {
@@ -288,7 +289,7 @@ export function LeadFinderPage({
           <div key={`${view}-${navTick}`} className="lf-view">
           {view === "dashboard" && (
             <Dashboard companies={companies} counts={counts} onFilter={filterBy} onAgent={newAgent} onOpenRun={openRun}
-              notify={notify} confirm={confirm} />
+              notify={notify} confirm={confirm} extractingUrl={extractingUrl} />
           )}
           {view === "agent" && (
             <AgentPage key={agentRun ?? `home-${agentBrief.nonce}`} mailbox={mailbox} notify={notify} confirm={confirm} openRunId={agentRun}
@@ -302,7 +303,8 @@ export function LeadFinderPage({
               onNewAgent={newAgent}
               onOpenRun={openRun}
               onDashboard={() => show("dashboard")}
-              onOpenMailbox={() => { setSettingsSection("mailbox"); show("settings"); }} />
+              onOpenMailbox={() => { setSettingsSection("mailbox"); show("settings"); }}
+              onExtracting={setExtractingUrl} />
           )}
           {view === "results" && (
             <Results companies={sorted} now={now} status={status} onStatus={setStatus} run={resultsRun} onRun={setResultsRun} onOpen={setOpenId}

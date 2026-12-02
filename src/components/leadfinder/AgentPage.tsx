@@ -112,6 +112,7 @@ export function AgentPage({
   onOpenRun,
   onDashboard,
   onOpenMailbox,
+  onExtracting,
   bulkDefaults,
   smartDefaults,
   categoryMessages,
@@ -136,6 +137,8 @@ export function AgentPage({
   onOpenRun: (runId: string) => void;
   onDashboard: () => void;
   onOpenMailbox: () => void;
+  /** Called when directory extraction starts/stops so the dashboard can show it in "Running now" */
+  onExtracting?: (url: string | null) => void;
 }) {
   const [run, setRun] = useState<AgentRun | null>(null);
   const [runMissing, setRunMissing] = useState(false);
@@ -650,7 +653,8 @@ export function AgentPage({
                 </div>
               )}
               {form.mode === "fast" && form.source === "directory" ? (
-                <DirectoryExtractor onSendEmails={(list, count, cat) => confirmDirectory(list, count, cat)} />
+                <DirectoryExtractor onSendEmails={(list, count, cat) => confirmDirectory(list, count, cat)}
+                  onRunningChange={(on, u) => onExtracting?.(on ? u : null)} />
               ) : (
                 <div className="ag-fields">
                   <label className="ag-field">

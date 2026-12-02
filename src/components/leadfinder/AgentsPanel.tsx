@@ -5,7 +5,7 @@ import { ArrowUpRight, Plus, RotateCw } from "lucide-react";
 import type { ConfirmRequest } from "@/components/dashboard/ConfirmDialog";
 import { AGENT_ACTIVE, type AgentRun, call, send, toAgentRun } from "@/lib/leadFinderApi";
 import { LiveCard, LiveRow, MailStats } from "./LiveAgent";
-import { MODE_LABEL, STATUS, canResume, runName, statusLabel } from "./agentRun";
+import { MODE_LABEL, STATUS, canResume, runName, siteOf, statusLabel } from "./agentRun";
 
 const LIVE_MS = 4000;
 const IDLE_MS = 30_000;
@@ -30,6 +30,7 @@ export function AgentsPanel({
   onOpen,
   onNew,
   onRuns,
+  extractingUrl,
 }: {
   notify: (msg: string, isError?: boolean) => void;
   confirm: (r: ConfirmRequest) => void;
@@ -37,6 +38,8 @@ export function AgentsPanel({
   onNew: () => void;
   /** Hands every loaded run to the page, so its charts share this one poll */
   onRuns?: (runs: AgentRun[]) => void;
+  /** URL being scraped by the directory extractor (shows a live card while the agent tab is running) */
+  extractingUrl?: string | null;
 }) {
   const [runs, setRuns] = useState<AgentRun[] | null>(null);
   // With several agents running, each is one line; the one opened here shows its full steps
@@ -55,6 +58,7 @@ export function AgentsPanel({
 
   const all = runs ?? [];
   const active = all.filter((r) => AGENT_ACTIVE.includes(r.status));
+  const totalActive = active.length + (extractingUrl ? 1 : 0);
   const recent = all.filter((r) => !AGENT_ACTIVE.includes(r.status)).slice(0, RECENT);
   const completed = all.filter((r) => r.status === "done").length;
   const sent = all.reduce((s, r) => s + (r.counts.sent ?? 0), 0);
@@ -125,26 +129,38 @@ export function AgentsPanel({
       <div className="aw-head">
         <div>
           <span className="sp-eyebrow"><b>[02]</b> Your agents</span>
-          <h3>{runs === null ? "Loading agents…" : active.length ? `${active.length} agent${active.length === 1 ? "" : "s"} working now` : "No agent running"}</h3>
+          <h3>{runs === null ? "Loading agents…" : totalActive ? `${totalActive} agent${totalActive === 1 ? "" : "s"} working now` : "No agent running"}</h3>
         </div>
         <div className="aw-side">
           <ul className="aw-counts" aria-label="Agent totals">
-            <li className={active.length ? "is-live" : undefined}><strong>{active.length}</strong><span>Running</span></li>
+            <li className={totalActive ? "is-live" : undefined}><strong>{totalActive}</strong><span>Running</span></li>
             <li><strong>{completed}</strong><span>Completed</span></li>
             <li><strong>{sent}</strong><span>Emails sent</span></li>
           </ul>
         </div>
       </div>
 
-      <div className={`aw-grid${active.length ? " has-live" : ""}`}>
+      <div className={`aw-grid${totalActive ? " has-live" : ""}`}>
         <div className="aw-live">
-          <p className="aw-label">Running now{active.length ? ` · ${active.length}` : ""}</p>
-          {active.length ? (
-            active.length === 1 ? (
+          <p className="aw-label">Running now{totalActive ? ` · ${totalActive}` : ""}</p>
+          {totalActive ? (
+            active.length === 1 && !extractingUrl ? (
               <ul className="lc-list"><LiveCard run={active[0]} onOpen={onOpen} onStop={() => stop(active[0])} /></ul>
             ) : (
               <>
                 <ul className="lc-list lc-list--many">
+                  {extractingUrl && (
+                    <li key="__extracting" className="rc is-primary">
+                      <span className="rc-body" style={{ cursor: "default" }}>
+                        <i className="rc-dot" aria-hidden="true" />
+                        <span className="rc-main">
+                          <span className="rc-name">Extracting from {siteOf(extractingUrl)}</span>
+                          <span className="rc-meta">Running now · Without enrichment</span>
+                        </span>
+                        <span className="rc-stats">Go to Agent tab to follow progress</span>
+                      </span>
+                    </li>
+                  )}
                   {(showAll ? active : active.slice(0, MANY)).map((r) => (r.id === expanded
                     ? <LiveCard key={r.id} run={r} onOpen={onOpen} onStop={() => stop(r)} onCollapse={() => setExpanded(null)} />
                     : <LiveRow key={r.id} run={r} onExpand={() => setExpanded(r.id)} onStop={() => stop(r)} />))}

@@ -19,7 +19,10 @@ const PAGE_OPTS: { label: string; value: number | null }[] = [
 type Stat = { total: number; with_website: number; with_email: number; with_phone: number; with_license: number };
 const EMPTY: Stat = { total: 0, with_website: 0, with_email: 0, with_phone: 0, with_license: 0 };
 
-export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: string, count: number, category: string) => void }) {
+export function DirectoryExtractor({ onSendEmails, onRunningChange }: {
+  onSendEmails?: (list: string, count: number, category: string) => void;
+  onRunningChange?: (running: boolean, url: string) => void;
+}) {
   const [url, setUrl] = useState("");
   const [fast, setFast] = useState(true);
   const [maxPages, setMaxPages] = useState<number | null>(null);
@@ -46,7 +49,7 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
       setProgress(s.progress ?? 0);
       if (s.stats) setStats(s.stats);
       if (l.logs?.length) { setLogs((p) => [...p, ...l.logs]); logOff.current = l.total; }
-      if (s.status !== "running") { setRunning(false); setDone(s.status === "done"); stopPoll(); }
+      if (s.status !== "running") { setRunning(false); setDone(s.status === "done"); stopPoll(); onRunningChange?.(false, url); }
     } catch {}
   }, []);
 
@@ -74,6 +77,7 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
   const start = async () => {
     if (!url.trim()) return;
     setLogs([]); logOff.current = 0; setProgress(0); setStats(EMPTY); setRunning(true); setDone(false);
+    onRunningChange?.(true, url.trim());
     try {
       await xf("/api/extract", {
         method: "POST",
@@ -81,10 +85,13 @@ export function DirectoryExtractor({ onSendEmails }: { onSendEmails?: (list: str
         body: JSON.stringify({ url: url.trim(), fast, max_pages: maxPages }),
       });
       pollId.current = setInterval(poll, 1200);
-    } catch { setRunning(false); }
+    } catch { setRunning(false); onRunningChange?.(false, url.trim()); }
   };
 
-  const stop = async () => { try { await xf("/api/stop", { method: "POST" }); } catch {} };
+  const stop = async () => {
+    try { await xf("/api/stop", { method: "POST" }); } catch {}
+    onRunningChange?.(false, url.trim());
+  };
 
   return (
     <div className="dx">
