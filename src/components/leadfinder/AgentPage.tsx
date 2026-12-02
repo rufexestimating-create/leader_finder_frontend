@@ -8,6 +8,7 @@ import {
 import { CountUp, SplitWords } from "@/components/motion";
 import type { ConfirmRequest } from "@/components/dashboard/ConfirmDialog";
 import { CATEGORY_LABEL, COMPANY_TYPES, COUNTRIES, US_STATES, detectCategory } from "@/lib/leadFinder";
+import { apiFetch } from "@/lib/auth";
 import { AGENT_ACTIVE, type AgentRun, type Mailbox, call, send, toAgentRun } from "@/lib/leadFinderApi";
 import { MODE_LABEL, STATUS, canResume, place, progressOf, runName, siteOf, statusLabel, typeLabel } from "./agentRun";
 import { AgentsPanel } from "./AgentsPanel";
@@ -17,6 +18,8 @@ import { MailStats } from "./LiveAgent";
 
 const POLL_MS = 3000;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 7500, 10000];
+/** How many emails this run is allowed to send (0 = no cap; the rest stay as unsent and go to CSV) */
+const EMAIL_CAPS = [20, 50, 100, 150, 200, 250];
 const STEP_ICON: Record<string, React.ReactNode> = {
   find: <Radar size={18} />, save: <Building2 size={18} />, read: <Globe size={18} />, emails: <Mail size={18} />, enrich: <Sparkles size={18} />,
   send: <Send size={18} />, check: <ShieldCheck size={18} />,
@@ -137,7 +140,8 @@ export function AgentPage({
   const [run, setRun] = useState<AgentRun | null>(null);
   const [runMissing, setRunMissing] = useState(false);
   const [form, setForm] = useState({
-    country: "United States", state: "Texas", city: "", company_type: "gc", limit: 10, mode: "fast" as "fast" | "smart" | "bulk",
+    country: "United States", state: "Texas", city: "", company_type: "gc", limit: 10, email_limit: 50,
+    mode: "fast" as "fast" | "smart" | "bulk",
     source: "maps" as "maps" | "directory", directory_url: "",
     list: "", subject: "", message: "",
   });
@@ -208,8 +212,8 @@ export function AgentPage({
     const subject = bulkMode ? form.subject : "";
     const message = bulkMode ? form.message : "";
     const body = bulkMode
-      ? { mode: "bulk", recipients, subject, message }
-      : { mode: form.mode, ...target, subject, message };
+      ? { mode: "bulk", recipients, subject, message, email_limit: form.email_limit }
+      : { mode: form.mode, ...target, subject, message, email_limit: form.email_limit };
     const res = await call<Record<string, unknown>>("/agent/runs", send("POST", body));
     setStarting(false);
     if (res.error || !res.data) return notify(res.error ?? "The agent couldn't start.", true);
@@ -219,8 +223,9 @@ export function AgentPage({
   // Directory extraction done: send each company its category's message from Settings (no single message)
   const launchBulkDirect = async (list: string, forcedCategory = "") => {
     setStarting(true);
-    const recs = parseRecipients(list).slice(0, 20); // shortcut: test cap, remove when going live
-    const body = { mode: "bulk", recipients: recs, subject: "", message: "", by_category: true, forced_category: forcedCategory };
+    const recs = parseRecipients(list);
+    const body = { mode: "bulk", recipients: recs, subject: "", message: "", by_category: true,
+                   forced_category: forcedCategory, email_limit: form.email_limit };
     const res = await call<Record<string, unknown>>("/agent/runs", send("POST", body));
     setStarting(false);
     if (res.error || !res.data) return notify(res.error ?? "The agent couldn't start.", true);
@@ -263,6 +268,18 @@ export function AgentPage({
     setRun(null);
     setShowForm(false);
     onClosed();
+  };
+
+  const downloadUnsent = async () => {
+    if (!run) return;
+    const res = await apiFetch(`/lead-finder/agent/runs/${run.id}/unsent.csv`);
+    if (!res.ok) return notify("Couldn't download the CSV.", true);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `agent-${run.id}-unsent.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
   };
 
   // While an opened agent's report loads, hold a loader instead of flashing the home screen
@@ -343,6 +360,14 @@ export function AgentPage({
                   </button>
                 )}
                 {!!c.new && <button type="button" className="btn btn-secondary btn-lg" onClick={() => onSeeResults(run.id)}>See in Results <ArrowRight size={15} aria-hidden="true" /></button>}
+                {(() => {
+                  const remaining = c.remaining ?? (run.companies ?? []).reduce((s, co) => s + (co.contacts ?? []).filter((p) => p.email && !p.sentAt).length, 0);
+                  return !active && remaining > 0 ? (
+                    <button type="button" className="btn btn-secondary btn-lg" onClick={downloadUnsent}>
+                      <FileUp size={16} aria-hidden="true" /> Download {remaining} unsent as CSV
+                    </button>
+                  ) : null;
+                })()}
               </div>
             </div>
             <div className={`ar-big is-${st.tone}`} aria-live="polite">
@@ -665,6 +690,15 @@ export function AgentPage({
                 </p>
               </div>
             </fieldset>}
+
+            <fieldset className="ag-section">
+              <legend><span>04</span> How many to email</legend>
+              <div className="ag-field ag-size-pick">
+                <Select ariaLabel="How many to email" value={String(form.email_limit)} onChange={(v) => set("email_limit", Number(v))}
+                  options={EMAIL_CAPS.map((n) => ({ value: String(n), label: `${n} emails` }))} />
+                <p className="ag-hint">The agent keeps finding leads, but sends only this many. The rest stay on this run and you can download them as a CSV when it finishes.</p>
+              </div>
+            </fieldset>
             </>
           ))}
 

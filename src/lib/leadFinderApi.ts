@@ -161,6 +161,8 @@ export interface AgentRun {
   mode: "fast" | "smart" | "bulk";
   filters: {
     country: string; state: string; city: string; company_type: string; limit: number; mode: string; subject?: string; message?: string; recipients?: unknown[];
+    /** Per-run send cap: emails over this number stay unsent (CSV download). 0 means no cap. */
+    email_limit?: number;
     /** "directory": the companies come from a directory link the user pasted, not a city search */
     source?: "maps" | "directory"; directory_url?: string;
   };
@@ -171,6 +173,8 @@ export interface AgentRun {
     found?: number; new?: number; read?: number; emails?: number; people?: number; sent?: number; skipped?: number; failed?: number;
     /** Bulk send: addresses on the list, checked so far, and removed by the check */
     total?: number; checked?: number; removed?: number;
+    /** Contacts the agent found but didn't email (hit the per-run send cap); available as CSV */
+    remaining?: number;
     /** The website being read right now */
     current?: string | null;
     log?: { t: string; text: string }[];
