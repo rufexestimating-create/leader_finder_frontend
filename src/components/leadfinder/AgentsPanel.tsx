@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Plus, RotateCw } from "lucide-react";
+import { ArrowUpRight, FileUp, Plus, RotateCw } from "lucide-react";
 import type { ConfirmRequest } from "@/components/dashboard/ConfirmDialog";
+import { apiFetch } from "@/lib/auth";
 import { AGENT_ACTIVE, type AgentRun, call, send, toAgentRun } from "@/lib/leadFinderApi";
 import { LiveCard, LiveRow, MailStats } from "./LiveAgent";
 import { MODE_LABEL, STATUS, canResume, runName, siteOf, statusLabel } from "./agentRun";
@@ -31,6 +32,7 @@ export function AgentsPanel({
   onNew,
   onRuns,
   extractingUrl,
+  onGoToAgent,
 }: {
   notify: (msg: string, isError?: boolean) => void;
   confirm: (r: ConfirmRequest) => void;
@@ -40,6 +42,8 @@ export function AgentsPanel({
   onRuns?: (runs: AgentRun[]) => void;
   /** URL being scraped by the directory extractor (shows a live card while the agent tab is running) */
   extractingUrl?: string | null;
+  /** Navigate to Agent tab to follow extraction progress */
+  onGoToAgent?: () => void;
 }) {
   const [runs, setRuns] = useState<AgentRun[] | null>(null);
   // With several agents running, each is one line; the one opened here shows its full steps
@@ -94,6 +98,17 @@ export function AgentsPanel({
     load();
   };
 
+  const downloadUnsent = async (run: AgentRun) => {
+    const res = await apiFetch(`/lead-finder/agent/runs/${run.id}/unsent.csv`);
+    if (!res.ok) return notify("Couldn't download the CSV.", true);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `agent-${run.id}-unsent.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const row = (run: AgentRun) => {
     const st = STATUS[run.status];
     const c = run.counts;
@@ -115,6 +130,11 @@ export function AgentsPanel({
           <span className="rc-stats">{bits}</span>
           <ArrowUpRight size={16} className="rc-go" aria-hidden="true" />
         </button>
+        {!!c.remaining && (
+          <button type="button" className="rc-csv" onClick={() => downloadUnsent(run)} title={`${c.remaining} companies found but not emailed — download to use later`}>
+            <FileUp size={14} aria-hidden="true" /> {c.remaining} extra
+          </button>
+        )}
         {canResume(run) && (
           <button type="button" className="rc-act" onClick={() => resume(run)} disabled={resuming === run.id} aria-label={`Continue ${runName(run)} from where it stopped`}>
             <RotateCw size={11} aria-hidden="true" className={resuming === run.id ? "spin" : undefined} /> Continue
@@ -145,24 +165,25 @@ export function AgentsPanel({
           <p className="aw-label">Running now{totalActive ? ` · ${totalActive}` : ""}</p>
           {totalActive ? (
             active.length === 1 && !extractingUrl ? (
-              <ul className="lc-list"><LiveCard run={active[0]} onOpen={onOpen} onStop={() => stop(active[0])} /></ul>
+              <ul className="lc-list"><LiveCard run={active[0]} onOpen={onOpen} onStop={() => stop(active[0])} onDownloadCsv={() => downloadUnsent(active[0])} /></ul>
             ) : (
               <>
                 <ul className="lc-list lc-list--many">
                   {extractingUrl && (
                     <li key="__extracting" className="rc is-primary">
-                      <span className="rc-body" style={{ cursor: "default" }}>
+                      <button type="button" className="rc-body" onClick={onGoToAgent} aria-label="Open extraction agent">
                         <i className="rc-dot" aria-hidden="true" />
                         <span className="rc-main">
                           <span className="rc-name">Extracting from {siteOf(extractingUrl)}</span>
                           <span className="rc-meta">Running now · Without enrichment</span>
                         </span>
                         <span className="rc-stats">Go to Agent tab to follow progress</span>
-                      </span>
+                        <ArrowUpRight size={16} className="rc-go" aria-hidden="true" />
+                      </button>
                     </li>
                   )}
                   {(showAll ? active : active.slice(0, MANY)).map((r) => (r.id === expanded
-                    ? <LiveCard key={r.id} run={r} onOpen={onOpen} onStop={() => stop(r)} onCollapse={() => setExpanded(null)} />
+                    ? <LiveCard key={r.id} run={r} onOpen={onOpen} onStop={() => stop(r)} onCollapse={() => setExpanded(null)} onDownloadCsv={() => downloadUnsent(r)} />
                     : <LiveRow key={r.id} run={r} onExpand={() => setExpanded(r.id)} onStop={() => stop(r)} />))}
                 </ul>
                 {active.length > MANY && (

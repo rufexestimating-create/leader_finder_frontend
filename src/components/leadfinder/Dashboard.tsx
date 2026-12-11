@@ -122,6 +122,7 @@ export function Dashboard({
   onFilter,
   onAgent,
   onOpenRun,
+  onGoToAgent,
   notify,
   confirm,
   extractingUrl,
@@ -132,6 +133,8 @@ export function Dashboard({
   /** Brief a new agent */
   onAgent: () => void;
   onOpenRun: (runId: string) => void;
+  /** Navigate to Agent tab without opening a new brief (used by extraction card's OPEN button) */
+  onGoToAgent?: () => void;
   notify: (msg: string, isError?: boolean) => void;
   confirm: (r: ConfirmRequest) => void;
   /** URL being scraped by the directory extractor right now (shows in Running now) */
@@ -223,7 +226,7 @@ export function Dashboard({
         ))}
       </ul>
 
-      <AgentsPanel notify={notify} confirm={confirm} onOpen={onOpenRun} onNew={onAgent} onRuns={setRuns} extractingUrl={extractingUrl} />
+      <AgentsPanel notify={notify} confirm={confirm} onOpen={onOpenRun} onNew={onAgent} onRuns={setRuns} extractingUrl={extractingUrl} onGoToAgent={onGoToAgent} />
 
       <section className="dash-section ins" aria-label="Insights">
         <div className="ins-head">

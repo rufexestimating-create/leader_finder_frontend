@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { ArrowUpRight, Check, ChevronDown, Square, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, FileUp, Square, X } from "lucide-react";
 import type { AgentRun } from "@/lib/leadFinderApi";
 import { STATUS, place, progressOf, runName, statusLabel } from "./agentRun";
 
@@ -56,7 +56,7 @@ export function MailStats({ run }: { run: AgentRun }) {
 }
 
 /** One working agent: where it is in its steps, in plain words, with open and stop at hand */
-export function LiveCard({ run, onOpen, onStop, onCollapse }: { run: AgentRun; onOpen: (id: string) => void; onStop?: () => void; onCollapse?: () => void }) {
+export function LiveCard({ run, onOpen, onStop, onCollapse, onDownloadCsv }: { run: AgentRun; onOpen: (id: string) => void; onStop?: () => void; onCollapse?: () => void; onDownloadCsv?: () => void }) {
   const st = STATUS[run.status];
   const pct = progressOf(run);
   const nextIdx = run.steps.findIndex((s) => s.state === "pending");
@@ -103,6 +103,22 @@ export function LiveCard({ run, onOpen, onStop, onCollapse }: { run: AgentRun; o
         </div>
       </div>
       <MailStats run={run} />
+      {(() => {
+        const lim = run.filters.email_limit;
+        const total = run.counts.total ?? run.counts.emails ?? run.counts.new ?? 0;
+        const extra = run.counts.remaining ?? (lim && total > lim ? total - lim : 0);
+        if (!extra) return null;
+        return (
+          <div className="lc-extra" aria-live="polite">
+            <span>+{extra} extra email{extra === 1 ? "" : "s"} found{lim ? ` — over your ${lim} send limit` : ""}</span>
+            {onDownloadCsv && (
+              <button type="button" className="lc-extra-btn" onClick={onDownloadCsv}>
+                <FileUp size={12} aria-hidden="true" /> Download CSV
+              </button>
+            )}
+          </div>
+        );
+      })()}
     </li>
   );
 }

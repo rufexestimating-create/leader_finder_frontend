@@ -60,6 +60,8 @@ export function LeadFinderPage({
   const [agentBrief, setAgentBrief] = useState({ open: false, nonce: 0 });
   const [openId, setOpenId] = useState<string | null>(null);
   const [extractingUrl, setExtractingUrl] = useState<string | null>(null);
+  // Jumps the agent brief to the running extraction when set (OPEN clicked on dashboard's extraction card)
+  const [briefSeed, setBriefSeed] = useState<{ mode?: "fast" | "smart" | "bulk"; source?: "maps" | "directory"; step?: 1 | 2 | 3 } | null>(null);
   // A click in the top nav closes any open company review
   const [seenTick, setSeenTick] = useState(navTick);
   if (seenTick !== navTick) {
@@ -218,10 +220,20 @@ export function LeadFinderPage({
   const openRun = (id: string) => {
     setAgentRun(id);
     setAgentBrief((b) => ({ open: false, nonce: b.nonce }));
+    setBriefSeed(null);
     show("agent");
   };
   const newAgent = () => {
     setAgentRun(null);
+    setBriefSeed(null);
+    setAgentBrief((b) => ({ open: true, nonce: b.nonce + 1 }));
+    show("agent");
+  };
+  // Dashboard's extraction card OPEN button: jump straight to the running DirectoryExtractor (step 2, fast + directory)
+  const openExtraction = () => {
+    setOpenId(null);
+    setAgentRun(null);
+    setBriefSeed({ mode: "fast", source: "directory", step: 2 });
     setAgentBrief((b) => ({ open: true, nonce: b.nonce + 1 }));
     show("agent");
   };
@@ -289,7 +301,7 @@ export function LeadFinderPage({
           <div key={`${view}-${navTick}`} className="lf-view">
           {view === "dashboard" && (
             <Dashboard companies={companies} counts={counts} onFilter={filterBy} onAgent={newAgent} onOpenRun={openRun}
-              notify={notify} confirm={confirm} extractingUrl={extractingUrl} />
+              notify={notify} confirm={confirm} extractingUrl={extractingUrl} onGoToAgent={openExtraction} />
           )}
           {view === "agent" && (
             <AgentPage key={agentRun ?? `home-${agentBrief.nonce}`} mailbox={mailbox} notify={notify} confirm={confirm} openRunId={agentRun}
@@ -304,7 +316,8 @@ export function LeadFinderPage({
               onOpenRun={openRun}
               onDashboard={() => show("dashboard")}
               onOpenMailbox={() => { setSettingsSection("mailbox"); show("settings"); }}
-              onExtracting={setExtractingUrl} />
+              onExtracting={setExtractingUrl}
+              briefSeed={briefSeed} />
           )}
           {view === "results" && (
             <Results companies={sorted} now={now} status={status} onStatus={setStatus} run={resultsRun} onRun={setResultsRun} onOpen={setOpenId}

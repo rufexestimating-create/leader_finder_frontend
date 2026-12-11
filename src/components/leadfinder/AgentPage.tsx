@@ -116,6 +116,7 @@ export function AgentPage({
   bulkDefaults,
   smartDefaults,
   categoryMessages,
+  briefSeed,
 }: {
   /** Saved subject and message offered on the message step: without enrichment and bulk send */
   bulkDefaults: { subject: string; message: string };
@@ -139,21 +140,23 @@ export function AgentPage({
   onOpenMailbox: () => void;
   /** Called when directory extraction starts/stops so the dashboard can show it in "Running now" */
   onExtracting?: (url: string | null) => void;
+  /** Pre-fill the brief to a specific step/mode/source (used when OPEN clicked on a running extraction card) */
+  briefSeed?: { mode?: "fast" | "smart" | "bulk"; source?: "maps" | "directory"; step?: 1 | 2 | 3 } | null;
 }) {
   const [run, setRun] = useState<AgentRun | null>(null);
   const [runMissing, setRunMissing] = useState(false);
   const [form, setForm] = useState({
     country: "United States", state: "Texas", city: "", company_type: "gc", limit: 10, email_limit: 50,
-    mode: "fast" as "fast" | "smart" | "bulk",
-    source: "maps" as "maps" | "directory", directory_url: "",
+    mode: (briefSeed?.mode ?? "fast") as "fast" | "smart" | "bulk",
+    source: (briefSeed?.source ?? "maps") as "maps" | "directory", directory_url: "",
     list: "", subject: "", message: "",
   });
   // "Check link": page 1 of the pasted directory, opened by the server
   const recipients = form.mode === "bulk" ? parseRecipients(form.list) : [];
   const [starting, setStarting] = useState(false);
-  const [showForm, setShowForm] = useState(startWithBrief);
+  const [showForm, setShowForm] = useState(startWithBrief || !!briefSeed);
   // The brief is three steps: how it works, where to look (or the list), what it says
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(briefSeed?.step ?? 1);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const us = form.country === "United States";
   const testMode = mailbox?.connected && mailbox.test_mode !== false;

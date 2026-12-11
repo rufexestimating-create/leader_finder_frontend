@@ -101,7 +101,7 @@ export function FinderSettingsPanel({
     { id: "mailbox", icon: <Inbox size={18} />, title: "Your mailbox", sub: mailbox?.connected ? mailbox.email ?? "Connected" : "Not connected" },
     { id: "messages", icon: <Mail size={18} />, title: "Category messages", sub: catsSet ? `${catsSet} of ${MESSAGE_CATEGORIES.length} written` : "Without enrichment" },
     { id: "lines", icon: <MessageSquareText size={18} />, title: "Personal lines", sub: `${activeLines} in use` },
-    { id: "limits", icon: <Gauge size={18} />, title: "Daily limits", sub: `${draft.dailyLimit} a day, ${draft.atOnce} at once` },
+    { id: "limits", icon: <Gauge size={18} />, title: "Daily limits", sub: `${draft.emailsPerDay} emails a day` },
     { id: "advanced", icon: <SlidersHorizontal size={18} />, title: "Connect your tools", sub: toolStatus.hunter.connected ? `${connectedTools} of ${toolList.length} connected` : "Hunter key needed" },
   ];
 
@@ -313,50 +313,10 @@ export function FinderSettingsPanel({
               <h3>Daily limits</h3>
               <p>Keeps your search credits under control.</p>
             </header>
-            <div className="lf-limits">
-              <div className="lf-limit">
-                <div className="lf-limit-head">
-                  <label className="field-label" htmlFor="lf-daily">Companies per day</label>
-                  <span className="field-hint">The rest wait until tomorrow.</span>
-                </div>
-                <div className="lf-stepper">
-                  <button type="button" aria-label="Fewer companies per day" disabled={draft.dailyLimit <= 1}
-                    onClick={() => set("dailyLimit", clampDaily(draft.dailyLimit - 10))}><Minus size={18} aria-hidden="true" /></button>
-                  <input id="lf-daily" className="lf-stepper-value" type="number" min={1} max={500} inputMode="numeric" value={draft.dailyLimit}
-                    onChange={(e) => set("dailyLimit", clampDaily(Number(e.target.value) || 1))} />
-                  <button type="button" aria-label="More companies per day" disabled={draft.dailyLimit >= 500}
-                    onClick={() => set("dailyLimit", clampDaily(draft.dailyLimit + 10))}><Plus size={18} aria-hidden="true" /></button>
-                </div>
-                <div className="lf-presets" role="group" aria-label="Quick picks">
-                  {[25, 50, 100, 200].map((n) => (
-                    <button key={n} type="button" className={draft.dailyLimit === n ? "on" : ""} aria-pressed={draft.dailyLimit === n} onClick={() => set("dailyLimit", n)}>{n}</button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="lf-limit">
-                <div className="lf-limit-head">
-                  <span className="field-label" id="lf-atonce">Looked into at the same time</span>
-                  <span className="field-hint">More is faster but uses credits quicker.</span>
-                </div>
-                <div className="lf-speed" role="group" aria-labelledby="lf-atonce">
-                  {SPEEDS.map(([n, label]) => (
-                    <button key={n} type="button" className={draft.atOnce === n ? "on" : ""} aria-pressed={draft.atOnce === n} onClick={() => set("atOnce", n)}>
-                      <strong>{n}</strong>
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <p className="lf-limit-summary">
-              Up to <strong>{draft.dailyLimit}</strong> compan{draft.dailyLimit === 1 ? "y" : "ies"} a day, about{" "}
-              <strong>{(draft.dailyLimit * 30).toLocaleString()}</strong> a month, with <strong>{draft.atOnce}</strong> running at once.
-            </p>
             <div className="lf-limit">
               <div className="lf-limit-head">
-                <span className="field-label">Emails per day without enrichment</span>
-                <span className="field-hint">Without enrichment, the agent stops at this many real emails a day and sends the rest tomorrow. Test emails don&apos;t count.</span>
+                <span className="field-label">Emails per day (all agents)</span>
+                <span className="field-hint">All agents combined — fast, smart, and bulk — stop at this many real emails a day and send the rest tomorrow. Test emails don&apos;t count.</span>
               </div>
               <div className="lf-presets" role="group" aria-label="Emails per day">
                 {[10, 20, 30, 50, 100].map((n) => (
