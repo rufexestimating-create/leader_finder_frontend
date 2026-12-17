@@ -61,7 +61,7 @@ export function FinderSettingsPanel({
 }) {
   const withSamples = (s: FinderSettings): FinderSettings => {
     const filled = { ...s.categoryMessages };
-    for (const c of MESSAGE_CATEGORIES) filled[c.id] = SAMPLE_CATEGORY_MESSAGES[c.id];
+    for (const c of MESSAGE_CATEGORIES) filled[c.id] ??= SAMPLE_CATEGORY_MESSAGES[c.id];
     return { ...s, categoryMessages: filled };
   };
   const [draft, setDraft] = useState<FinderSettings>(() => withSamples(settings));
