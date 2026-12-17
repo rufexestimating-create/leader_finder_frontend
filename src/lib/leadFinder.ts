@@ -365,55 +365,55 @@ export const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(MESSAGE
 export const SAMPLE_CATEGORY_MESSAGES: Record<string, CategoryMessage> = {
   general_contractor: {
     subject: "Drafting support for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your firm handles a variety of architectural projects. If your team ever needs additional drafting support, we can assist with architectural CAD drafting, construction documents, design revisions, and permit drawings. We work as an extension of your team, helping you manage project workloads and meet deadlines.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your firm handles a variety of architectural projects. If your team ever needs additional drafting support, we can assist with architectural CAD drafting, construction documents, design revisions, and permit drawings. We work as an extension of your team, helping you manage project workloads and meet deadlines.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   home_builder: {
     subject: "Permit-ready drafting for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your company works on residential construction and home-building projects. If your team ever needs additional drafting support, we can assist with residential floor plans, construction documents, permit-ready drawings, and design revisions. We work as an extension of your team, helping you keep projects organized and meet construction timelines.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your company works on residential construction and home-building projects. If your team ever needs additional drafting support, we can assist with residential floor plans, construction documents, permit-ready drawings, and design revisions. We work as an extension of your team, helping you keep projects organized and meet construction timelines.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   commercial_contractor: {
     subject: "Drafting & permit support for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your company handles commercial construction projects. If your team ever needs additional drafting support, we can assist with commercial CAD drawings, construction documents, design revisions, and permit plans. We work as an extension of your team, helping you handle project demands and keep construction schedules on track.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your company handles commercial construction projects. If your team ever needs additional drafting support, we can assist with commercial CAD drawings, construction documents, design revisions, and permit plans. We work as an extension of your team, helping you handle project demands and keep construction schedules on track.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   residential_contractor: {
     subject: "Residential drafting support for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your company handles a variety of residential construction and renovation projects. If your team ever needs additional drafting support, we can assist with residential floor plans, CAD drafting, construction documents, and permit drawings. We work as an extension of your team, helping you manage project workloads and keep deadlines on track.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your company handles a variety of residential construction and renovation projects. If your team ever needs additional drafting support, we can assist with residential floor plans, CAD drafting, construction documents, and permit drawings. We work as an extension of your team, helping you manage project workloads and keep deadlines on track.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   pool_contractor: {
     subject: "Pool permit plans for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your company handles swimming pool construction and outdoor projects. If your team ever needs additional drafting support, we can assist with pool layout plans, site plans, construction details, and permit drawings. We work as an extension of your team, helping you prepare project documentation and manage upcoming workloads.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your company handles swimming pool construction and outdoor projects. If your team ever needs additional drafting support, we can assist with pool layout plans, site plans, construction details, and permit drawings. We work as an extension of your team, helping you prepare project documentation and manage upcoming workloads.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   landscape_contractor: {
     subject: "Landscape permit plans for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your company handles a variety of landscape design and outdoor improvement projects. If your team ever needs additional drafting support, we can assist with landscape plans, site layouts, grading plans, and construction documentation. We work as an extension of your team, helping you manage project workloads and meet deadlines.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your company handles a variety of landscape design and outdoor improvement projects. If your team ever needs additional drafting support, we can assist with landscape plans, site layouts, grading plans, and construction documentation. We work as an extension of your team, helping you manage project workloads and meet deadlines.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   outdoor_contractor: {
     subject: "Permit drawings for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your company handles outdoor construction and improvement projects. If your team ever needs additional drafting support, we can assist with outdoor layout plans, patio and deck drawings, site plans, construction details, and permit documentation. We work as an extension of your team, helping you manage project workloads and keep projects moving.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your company handles outdoor construction and improvement projects. If your team ever needs additional drafting support, we can assist with outdoor layout plans, patio and deck drawings, site plans, construction details, and permit documentation. We work as an extension of your team, helping you manage project workloads and keep projects moving.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   adu_builder: {
     subject: "ADU permit plans for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your company specializes in ADU and accessory dwelling unit projects. If your team ever needs additional drafting support, we can assist with ADU floor plans, site plans, construction documents, and permit drawings. We work as an extension of your team, helping you manage multiple projects and keep submissions moving forward.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your company specializes in ADU and accessory dwelling unit projects. If your team ever needs additional drafting support, we can assist with ADU floor plans, site plans, construction documents, and permit drawings. We work as an extension of your team, helping you manage multiple projects and keep submissions moving forward.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   architect: {
     subject: "Drafting support for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your firm handles a variety of architectural projects. If your team ever needs additional drafting support, we can assist with architectural CAD drafting, construction documents, design revisions, and permit drawings. We work as an extension of your team, helping you manage project workloads and meet deadlines.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your firm handles a variety of architectural projects. If your team ever needs additional drafting support, we can assist with architectural CAD drafting, construction documents, design revisions, and permit drawings. We work as an extension of your team, helping you manage project workloads and meet deadlines.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   architectural_firm: {
     subject: "Drafting capacity for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your firm works on a variety of architectural design projects. If your team ever needs additional drafting capacity, we can assist with architectural CAD drafting, detailed construction documents, design development, and permit drawings. We work as an extension of your team, helping you handle additional projects without increasing your internal workload.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your firm works on a variety of architectural design projects. If your team ever needs additional drafting capacity, we can assist with architectural CAD drafting, detailed construction documents, design development, and permit drawings. We work as an extension of your team, helping you handle additional projects without increasing your internal workload.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   design_build: {
     subject: "Permit & drafting support for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your company handles both design and construction projects. If your team ever needs additional drafting support, we can assist with architectural drawings, permit-ready plans, construction documents, and design revisions. We work as an extension of your team, helping you keep projects moving smoothly from design through permitting.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your company handles both design and construction projects. If your team ever needs additional drafting support, we can assist with architectural drawings, permit-ready plans, construction documents, and design revisions. We work as an extension of your team, helping you keep projects moving smoothly from design through permitting.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   engineering_firm: {
     subject: "Drafting support for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your firm handles a range of engineering projects. If your team ever needs additional drafting support, we can assist with technical CAD drafting, construction drawings, design revisions, and detailed documentation. We work as an extension of your team, helping you manage project workloads and meet deadlines.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your firm handles a range of engineering projects. If your team ever needs additional drafting support, we can assist with technical CAD drafting, construction drawings, design revisions, and detailed documentation. We work as an extension of your team, helping you manage project workloads and meet deadlines.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
   structural_engineering: {
     subject: "Structural drafting support for {{company}}",
-    message: "Hi {{first_name}},\n\nI have noticed your firm handles structural engineering and building design projects. If your team ever needs additional drafting support, we can assist with structural CAD drafting, framing plans, foundation drawings, construction details, and documentation. We work as an extension of your team, helping you manage drawing workloads and meet project deadlines.\n\nAli | Design Head\nCADTRI | (737) 237-2736",
+    message: "Hi {{first_name}},\n\nI have noticed your firm handles structural engineering and building design projects. If your team ever needs additional drafting support, we can assist with structural CAD drafting, framing plans, foundation drawings, construction details, and documentation. We work as an extension of your team, helping you manage drawing workloads and meet project deadlines.\n\nAmeer Hamza | Design Head\nCADTRI | (737) 237-2736",
   },
 };
 
