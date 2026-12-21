@@ -2,27 +2,25 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Layers, Pause, Play, Square, Terminal, Zap } from "lucide-react";
-
-const EXTRACTOR_URL = process.env.NEXT_PUBLIC_EXTRACTOR_URL ?? "http://127.0.0.1:8002";
-
-const xf = (path: string, init?: RequestInit) => fetch(`${EXTRACTOR_URL}${path}`, init);
+import { xf } from "./useExtraction";
 
 const pageNum = (v: string) => { const n = parseInt(v, 10); return n > 0 ? n : null; };
 
 type Stat = { total: number; with_website: number; with_email: number; with_phone: number; with_license: number };
 const EMPTY: Stat = { total: 0, with_website: 0, with_email: 0, with_phone: 0, with_license: 0 };
 
-export function DirectoryExtractor({ onSendEmails, onRunningChange }: {
-  onSendEmails?: (list: string, count: number, category: string) => void;
-  onRunningChange?: (running: boolean, url: string) => void;
+export function DirectoryExtractor({ onStarted, onOpenChange }: {
+  /** The page follows it from here: it starts the sending agent when the extraction is done */
+  onStarted: (id: string, url: string) => void;
+  onOpenChange: (open: boolean) => void;
 }) {
+  useEffect(() => { onOpenChange(true); return () => onOpenChange(false); }, [onOpenChange]);
   const [url, setUrl] = useState("");
   const [fast, setFast] = useState(true);
   const [pageFrom, setPageFrom] = useState("");
   const [pageTo, setPageTo] = useState("");
   const [running, setRunning] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [done, setDone] = useState(false);
   const [progress, setProgress] = useState(0);
   const [stats, setStats] = useState<Stat>(EMPTY);
   const [logs, setLogs] = useState<string[]>([]);
@@ -46,7 +44,6 @@ export function DirectoryExtractor({ onSendEmails, onRunningChange }: {
           if (s.stats) setStats(s.stats);
           if (s.url) setUrl(s.url);
           if (typeof s.fast === "boolean") setFast(s.fast);
-          onRunningChange?.(true, s.url || "");
           const lRes = await xf("/api/logs?after=0");
           const l = await lRes.json();
           if (l.logs?.length) { setLogs(l.logs); logOff.current = l.total; }
@@ -69,37 +66,17 @@ export function DirectoryExtractor({ onSendEmails, onRunningChange }: {
       if (s.stats) setStats(s.stats);
       if (l.logs?.length) { setLogs((p) => [...p, ...l.logs]); logOff.current = l.total; }
       setPaused(s.status === "paused");
-      if (s.status !== "running" && s.status !== "paused") { setRunning(false); setDone(s.status === "done"); stopPoll(); onRunningChange?.(false, url); }
+      if (s.status !== "running" && s.status !== "paused") { setRunning(false); stopPoll(); }
     } catch {}
   }, []);
 
   useEffect(() => { logEnd.current?.scrollIntoView({ behavior: "smooth" }); }, [logs]);
 
-  // Auto-launch when extraction finishes and emails were found
-  useEffect(() => {
-    if (!done || !stats.with_email || !onSendEmails) return;
-    (async () => {
-      try {
-        const r = await xf("/api/results");
-        const d = await r.json();
-        const lines: string[] = (d.results ?? []).flatMap((rec: Record<string, unknown>) => {
-          const emails = (rec.emails as string[] | undefined) ?? (rec.email ? [rec.email as string] : []);
-          // The scraped name is the company's, not a person's: "email,,Company" (separators in it would split the line)
-          const company = ((rec.name as string) || "").replace(/[,;\t\r\n]/g, " ").trim();
-          return emails.map((e) => `${e},,${company}`);
-        });
-        onSendEmails(lines.join("\n"), lines.length, "");
-      } catch {}
-    })();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done]);
-
   const start = async () => {
     if (!url.trim()) return;
     const from = pageNum(pageFrom), to = pageNum(pageTo);
     if (from && to && from > to) { setLogs(["The From page must be less than or equal to the To page."]); return; }
-    setLogs([]); logOff.current = 0; setProgress(0); setStats(EMPTY); setRunning(true); setPaused(false); setDone(false);
-    onRunningChange?.(true, url.trim());
+    setLogs([]); logOff.current = 0; setProgress(0); setStats(EMPTY); setRunning(true); setPaused(false);
     try {
       const res = await xf("/api/extract", {
         method: "POST",
@@ -109,16 +86,16 @@ export function DirectoryExtractor({ onSendEmails, onRunningChange }: {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         setLogs([typeof body.detail === "string" ? body.detail : "Could not start the extraction."]);
-        setRunning(false); onRunningChange?.(false, url.trim());
+        setRunning(false);
         return;
       }
+      onStarted((await res.json()).batch_id, url.trim());
       pollId.current = setInterval(poll, 1200);
-    } catch { setRunning(false); onRunningChange?.(false, url.trim()); }
+    } catch { setRunning(false); setLogs(["Couldn't reach the extractor. Check your connection and try again."]); }
   };
 
   const stop = async () => {
     try { await xf("/api/stop", { method: "POST" }); } catch {}
-    onRunningChange?.(false, url.trim());
   };
 
   const togglePause = async () => {

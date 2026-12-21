@@ -15,6 +15,8 @@ import { AgentsPanel } from "./AgentsPanel";
 import { Combobox, Select } from "./Dropdown";
 import { DirectoryExtractor } from "./DirectoryExtractor";
 import { MailStats } from "./LiveAgent";
+import { parseRecipients } from "./recipients";
+import type { Extraction } from "./useExtraction";
 
 const POLL_MS = 3000;
 const SIZES = [10, 25, 50, 100, 250, 500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 6000, 7500, 10000];
@@ -27,7 +29,6 @@ const STEP_ICON: Record<string, React.ReactNode> = {
 const SHORT: Record<string, string> = {
   find: "Find companies", save: "Save companies", read: "Read websites", emails: "Find emails", enrich: "Enrich owners", send: "Send emails", check: "Check emails",
 };
-type Recipient = { email: string; name: string; company: string };
 const MODES: {
   id: "fast" | "smart" | "bulk"; name: string; tag: string; icon: React.ReactNode; desc: string; best: string; tools: string[]; flow: { t: string; d: string }[];
 }[] = [
@@ -59,21 +60,6 @@ const MODES: {
       { t: "Send your message", d: "One by one, within your daily limit." },
     ] },
 ];
-
-/** A pasted list or a CSV file: one person per line, "email", "email, name" or "email, name, company" in any order
- * (the email is whichever cell has an @). A header line with "email" in it is skipped. */
-export function parseRecipients(text: string): Recipient[] {
-  const out: Recipient[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    // Empty cells keep their place, so "email,,Company" means no name and a company
-    const cells = raw.split(/[,;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
-    const email = cells.find((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c));
-    if (!email) continue;
-    const rest = cells.filter((c) => c !== email);
-    out.push({ email: email.toLowerCase(), name: rest[0] ?? "", company: rest[1] ?? "" });
-  }
-  return out;
-}
 
 /** The agent's core: rotating rings around a glowing center; a progress ring while it works */
 function Core({ state, progress, size = "lg" }: { state: "idle" | "live" | "ok" | "bad" | "warn"; progress?: number; size?: "lg" | "sm" }) {
@@ -112,7 +98,9 @@ export function AgentPage({
   onOpenRun,
   onDashboard,
   onOpenMailbox,
-  onExtracting,
+  extraction,
+  onGoToExtraction,
+  onExtractorOpen,
   bulkDefaults,
   smartDefaults,
   categoryMessages,
@@ -138,8 +126,11 @@ export function AgentPage({
   onOpenRun: (runId: string) => void;
   onDashboard: () => void;
   onOpenMailbox: () => void;
-  /** Called when directory extraction starts/stops so the dashboard can show it in "Running now" */
-  onExtracting?: (url: string | null) => void;
+  /** The directory extraction, followed by the page itself so it survives leaving this screen */
+  extraction: Extraction;
+  onGoToExtraction: () => void;
+  /** Whether the extractor's own screen is showing */
+  onExtractorOpen: (open: boolean) => void;
   /** Pre-fill the brief to a specific step/mode/source (used when OPEN clicked on a running extraction card) */
   briefSeed?: { mode?: "fast" | "smart" | "bulk"; source?: "maps" | "directory"; step?: 1 | 2 | 3 } | null;
 }) {
@@ -224,23 +215,6 @@ export function AgentPage({
     setStarting(false);
     if (res.error || !res.data) return notify(res.error ?? "The agent couldn't start.", true);
     setRun(toAgentRun(res.data));
-  };
-
-  // Directory extraction done: send each company its category's message from Settings (no single message)
-  const launchBulkDirect = async (list: string, forcedCategory = "") => {
-    setStarting(true);
-    const recs = parseRecipients(list);
-    const body = { mode: "bulk", recipients: recs, subject: "", message: "", by_category: true,
-                   forced_category: forcedCategory, email_limit: form.email_limit };
-    const res = await call<Record<string, unknown>>("/agent/runs", send("POST", body));
-    setStarting(false);
-    if (res.error || !res.data) return notify(res.error ?? "The agent couldn't start.", true);
-    setRun(toAgentRun(res.data));
-  };
-
-  // After a directory scrape: automatically launch sending each company its category's message from Settings
-  const confirmDirectory = (list: string, _count: number, category = "") => {
-    launchBulkDirect(list, category);
   };
 
   const stop = () =>
@@ -511,7 +485,7 @@ export function AgentPage({
           )}
         </div>
         <div className="ag-home-agents">
-          <AgentsPanel notify={notify} confirm={confirm} onOpen={onOpenRun} onNew={() => setShowForm(true)} />
+          <AgentsPanel notify={notify} confirm={confirm} onOpen={onOpenRun} onNew={() => setShowForm(true)} extraction={extraction} onGoToAgent={onGoToExtraction} />
         </div>
       </section>
     );
@@ -656,8 +630,7 @@ export function AgentPage({
                 </div>
               )}
               {form.mode === "fast" && form.source === "directory" ? (
-                <DirectoryExtractor onSendEmails={(list, count, cat) => confirmDirectory(list, count, cat)}
-                  onRunningChange={(on, u) => onExtracting?.(on ? u : null)} />
+                <DirectoryExtractor onStarted={(id, url) => extraction.track(id, url, form.email_limit)} onOpenChange={onExtractorOpen} />
               ) : (
                 <div className="ag-fields">
                   <label className="ag-field">
@@ -701,7 +674,7 @@ export function AgentPage({
             <fieldset className="ag-section">
               <legend><span>04</span> How many to email</legend>
               <div className="ag-field ag-size-pick">
-                <Select ariaLabel="How many to email" value={String(form.email_limit)} onChange={(v) => set("email_limit", Number(v))}
+                <Select ariaLabel="How many to email" value={String(form.email_limit)} onChange={(v) => { set("email_limit", Number(v)); if (form.source === "directory") extraction.setEmailLimit(Number(v)); }}
                   options={EMAIL_CAPS.map((n) => ({ value: String(n), label: `${n} emails` }))} />
                 <p className="ag-hint">The agent keeps finding leads, but sends only this many. The rest stay on this run and you can download them as a CSV when it finishes.</p>
               </div>

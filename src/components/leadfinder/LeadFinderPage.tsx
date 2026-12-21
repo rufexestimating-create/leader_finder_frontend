@@ -10,6 +10,7 @@ import { CompanyReview } from "./CompanyReview";
 import { Dashboard } from "./Dashboard";
 import { FinderSettingsPanel, type SettingsSection } from "./FinderSettings";
 import { Results } from "./Results";
+import { useExtraction } from "./useExtraction";
 
 export type View = "dashboard" | "agent" | "results" | "settings";
 const BUSY_MS = 3000; // while companies are being looked into, the page follows their steps
@@ -59,7 +60,6 @@ export function LeadFinderPage({
   // "New agent" opens the brief straight away; the nonce starts a fresh one each time
   const [agentBrief, setAgentBrief] = useState({ open: false, nonce: 0 });
   const [openId, setOpenId] = useState<string | null>(null);
-  const [extractingUrl, setExtractingUrl] = useState<string | null>(null);
   // Jumps the agent brief to the running extraction when set (OPEN clicked on dashboard's extraction card)
   const [briefSeed, setBriefSeed] = useState<{ mode?: "fast" | "smart" | "bulk"; source?: "maps" | "directory"; step?: 1 | 2 | 3 } | null>(null);
   // A click in the top nav closes any open company review
@@ -229,6 +229,12 @@ export function LeadFinderPage({
     setAgentBrief((b) => ({ open: true, nonce: b.nonce + 1 }));
     show("agent");
   };
+  const extractorOpen = useRef(false);
+  const onExtractorOpen = useCallback((open: boolean) => { extractorOpen.current = open; }, []);
+  const extraction = useExtraction((runId, count) => {
+    notify(`Extraction finished: ${count} email${count === 1 ? "" : "s"} found. The sending agent has started.`);
+    if (extractorOpen.current) openRun(runId); // still watching it: go on to its agent; elsewhere the dashboard shows it
+  });
   // Dashboard's extraction card OPEN button: jump straight to the running DirectoryExtractor (step 2, fast + directory)
   const openExtraction = () => {
     setOpenId(null);
@@ -301,7 +307,7 @@ export function LeadFinderPage({
           <div key={`${view}-${navTick}`} className="lf-view">
           {view === "dashboard" && (
             <Dashboard companies={companies} counts={counts} onFilter={filterBy} onAgent={newAgent} onOpenRun={openRun}
-              notify={notify} confirm={confirm} extractingUrl={extractingUrl} onGoToAgent={openExtraction} />
+              notify={notify} confirm={confirm} extraction={extraction} onGoToAgent={openExtraction} />
           )}
           {view === "agent" && (
             <AgentPage key={agentRun ?? `home-${agentBrief.nonce}`} mailbox={mailbox} notify={notify} confirm={confirm} openRunId={agentRun}
@@ -316,7 +322,9 @@ export function LeadFinderPage({
               onOpenRun={openRun}
               onDashboard={() => show("dashboard")}
               onOpenMailbox={() => { setSettingsSection("mailbox"); show("settings"); }}
-              onExtracting={setExtractingUrl}
+              extraction={extraction}
+              onGoToExtraction={openExtraction}
+              onExtractorOpen={onExtractorOpen}
               briefSeed={briefSeed} />
           )}
           {view === "results" && (

@@ -6,10 +6,11 @@ import type { ConfirmRequest } from "@/components/dashboard/ConfirmDialog";
 import { apiFetch } from "@/lib/auth";
 import { AGENT_ACTIVE, type AgentRun, call, send, toAgentRun } from "@/lib/leadFinderApi";
 import { LiveCard, LiveRow, MailStats } from "./LiveAgent";
+import type { Extraction } from "./useExtraction";
 import { MODE_LABEL, STATUS, canResume, runName, siteOf, statusLabel } from "./agentRun";
 
 const LIVE_MS = 4000;
-const IDLE_MS = 30_000;
+const IDLE_MS = 10_000;
 const RECENT = 5;
 /** Running agents shown before "Show all" */
 const MANY = 4;
@@ -31,7 +32,7 @@ export function AgentsPanel({
   onOpen,
   onNew,
   onRuns,
-  extractingUrl,
+  extraction,
   onGoToAgent,
 }: {
   notify: (msg: string, isError?: boolean) => void;
@@ -40,8 +41,8 @@ export function AgentsPanel({
   onNew: () => void;
   /** Hands every loaded run to the page, so its charts share this one poll */
   onRuns?: (runs: AgentRun[]) => void;
-  /** URL being scraped by the directory extractor (shows a live card while the agent tab is running) */
-  extractingUrl?: string | null;
+  /** The directory extraction: a live card while it works, a note when it failed */
+  extraction: Extraction;
   /** Navigate to Agent tab to follow extraction progress */
   onGoToAgent?: () => void;
 }) {
@@ -60,18 +61,21 @@ export function AgentsPanel({
     onRuns?.(list);
   }, [onRuns]);
 
+  const extracting = extraction.live;
   const all = runs ?? [];
   const active = all.filter((r) => AGENT_ACTIVE.includes(r.status));
-  const totalActive = active.length + (extractingUrl ? 1 : 0);
+  const totalActive = active.length + (extracting ? 1 : 0);
   const recent = all.filter((r) => !AGENT_ACTIVE.includes(r.status)).slice(0, RECENT);
   const completed = all.filter((r) => r.status === "done").length;
   const sent = all.reduce((s, r) => s + (r.counts.sent ?? 0), 0);
 
+  const isExtracting = !!extracting;
   useEffect(() => {
     const first = setTimeout(load, 0);
     const t = setInterval(load, active.length ? LIVE_MS : IDLE_MS);
     return () => { clearTimeout(first); clearInterval(t); };
-  }, [load, active.length]);
+    // when an extraction ends its sending agent has just started: `isExtracting` loads it straight away
+  }, [load, active.length, isExtracting]);
 
   const stop = (run: AgentRun) =>
     confirm({
@@ -163,21 +167,29 @@ export function AgentsPanel({
       <div className={`aw-grid${totalActive ? " has-live" : ""}`}>
         <div className="aw-live">
           <p className="aw-label">Running now{totalActive ? ` · ${totalActive}` : ""}</p>
+          {extraction.failed && (
+            <div className="alert alert-warning" role="status">
+              <div>
+                <strong>Extraction from {siteOf(extraction.failed.url)} didn&apos;t start an agent.</strong> {extraction.failed.reason}{" "}
+                <button type="button" className="btn btn-ghost btn-sm" onClick={extraction.dismiss}>Dismiss</button>
+              </div>
+            </div>
+          )}
           {totalActive ? (
-            active.length === 1 && !extractingUrl ? (
+            active.length === 1 && !extracting ? (
               <ul className="lc-list"><LiveCard run={active[0]} onOpen={onOpen} onStop={() => stop(active[0])} onDownloadCsv={() => downloadUnsent(active[0])} /></ul>
             ) : (
               <>
                 <ul className="lc-list lc-list--many">
-                  {extractingUrl && (
-                    <li key="__extracting" className="rc is-primary">
+                  {extracting && (
+                    <li key="__extracting" className="rc is-live">
                       <button type="button" className="rc-body" onClick={onGoToAgent} aria-label="Open extraction agent">
                         <i className="rc-dot" aria-hidden="true" />
                         <span className="rc-main">
-                          <span className="rc-name">Extracting from {siteOf(extractingUrl)}</span>
-                          <span className="rc-meta">Running now · Without enrichment</span>
+                          <span className="rc-name">Extracting from {siteOf(extracting.url)}</span>
+                          <span className="rc-meta">{extracting.paused ? "Paused" : "Collecting companies and emails"} · Sending starts by itself after this</span>
                         </span>
-                        <span className="rc-stats">Go to Agent tab to follow progress</span>
+                        <span className="rc-stats">{Math.round(extracting.progress)}%</span>
                         <ArrowUpRight size={16} className="rc-go" aria-hidden="true" />
                       </button>
                     </li>

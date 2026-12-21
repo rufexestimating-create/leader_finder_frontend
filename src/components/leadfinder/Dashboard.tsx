@@ -9,6 +9,7 @@ import type { Company, CompanyStatus } from "@/lib/leadFinder";
 import { AGENT_ACTIVE, type AgentRun } from "@/lib/leadFinderApi";
 import { CountUp, SplitWords } from "@/components/motion";
 import { AgentsPanel } from "./AgentsPanel";
+import type { Extraction } from "./useExtraction";
 import { MODE_LABEL, runName } from "./agentRun";
 import { AreaChart, ChartCard, Donut, Funnel as FunnelChart, RankedBars, Sparkline } from "./DashboardCharts";
 
@@ -125,7 +126,7 @@ export function Dashboard({
   onGoToAgent,
   notify,
   confirm,
-  extractingUrl,
+  extraction,
 }: {
   companies: Company[];
   counts: Counts;
@@ -137,8 +138,8 @@ export function Dashboard({
   onGoToAgent?: () => void;
   notify: (msg: string, isError?: boolean) => void;
   confirm: (r: ConfirmRequest) => void;
-  /** URL being scraped by the directory extractor right now (shows in Running now) */
-  extractingUrl?: string | null;
+  /** The directory extraction (shows in Running now) */
+  extraction: Extraction;
 }) {
   const [days, setDays] = useState(14);
   const [tab, setTab] = useState<"agents" | "leads">("agents");
@@ -226,7 +227,7 @@ export function Dashboard({
         ))}
       </ul>
 
-      <AgentsPanel notify={notify} confirm={confirm} onOpen={onOpenRun} onNew={onAgent} onRuns={setRuns} extractingUrl={extractingUrl} onGoToAgent={onGoToAgent} />
+      <AgentsPanel notify={notify} confirm={confirm} onOpen={onOpenRun} onNew={onAgent} onRuns={setRuns} extraction={extraction} onGoToAgent={onGoToAgent} />
 
       <section className="dash-section ins" aria-label="Insights">
         <div className="ins-head">
